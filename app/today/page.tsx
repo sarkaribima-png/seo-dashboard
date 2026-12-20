@@ -9,6 +9,7 @@ import StatusChip from "@/components/StatusChip";
 import { supabase } from "@/lib/supabase";
 import { PlanItem, confidenceLabel, isMedical, isoDay, itemDay, niceDate, plainError, typeLabel, whyParts } from "@/lib/owner";
 import { approveItem, ownTopic, skipItem, swapTopic } from "@/lib/ownerActions";
+import { pickSite } from "@/lib/currentSite";
 
 const OPEN = ["suggested"];
 
@@ -18,7 +19,7 @@ export default function Today() {
   const [changing, setChanging] = useState(false); const [own, setOwn] = useState("");
   const cur = sites.find(s => s.id === site);
 
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { const s = (data || []).filter((x: any) => x.active !== false); setSites(s); if (s.length) setSite(s[0].id); else setLoading(false); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { const s = (data || []).filter((x: any) => x.active !== false); setSites(s); if (s.length) setSite(pickSite(s)); else setLoading(false); }); }, []);
   const load = useCallback(async () => {
     if (!site) return; setLoading(true); setErr("");
     const since = isoDay(new Date(Date.now() - 14 * 864e5));

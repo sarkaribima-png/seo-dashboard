@@ -4,13 +4,14 @@ import Link from "next/link";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runContent, supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const LIMITS = [10, 20, 40, 60];
 export default function OnPage() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [limit, setLimit] = useState(20);
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Record<string, number>>({}); const [finds, setFinds] = useState<any[]>([]); const [pages, setPages] = useState(0);
-  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     const [p, f, a] = await Promise.all([

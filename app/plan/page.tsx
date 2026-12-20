@@ -8,6 +8,7 @@ import ReviewBanner from "@/components/ReviewBanner";
 import StatusChip from "@/components/StatusChip";
 import { supabase } from "@/lib/supabase";
 import { PlanItem, confidenceLabel, isoDay, itemDay, mondayOf, niceDate, plainError, typeLabel, whyParts } from "@/lib/owner";
+import { pickSite } from "@/lib/currentSite";
 
 export default function Plan() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [rows, setRows] = useState<PlanItem[]>([]);
@@ -15,7 +16,7 @@ export default function Plan() {
   const [max, setMax] = useState<number | null>(null); const [err, setErr] = useState(""); const [loading, setLoading] = useState(true);
   const cur = sites.find(s => s.id === site);
 
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { const s = (data || []).filter((x: any) => x.active !== false); setSites(s); if (s.length) setSite(s[0].id); else setLoading(false); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { const s = (data || []).filter((x: any) => x.active !== false); setSites(s); if (s.length) setSite(pickSite(s)); else setLoading(false); }); }, []);
 
   const range = useMemo(() => {
     const now = new Date();

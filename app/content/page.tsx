@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { readCsv, num, bool } from "@/lib/csv";
+import { pickSite } from "@/lib/currentSite";
 
 const WORDS = [600, 800, 1000, 1200, 1500, 2000, 2500];
 const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
@@ -15,7 +16,7 @@ export default function Content() {
   const [ideas, setIdeas] = useState<any[]>([]); const [counts, setCounts] = useState({ pages: 0, kws: 0 });
   const [filter, setFilter] = useState("suggested"); const [words, setWords] = useState<Record<number, number>>({});
 
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     const [i, p, k] = await Promise.all([

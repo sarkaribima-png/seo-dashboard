@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Area, AreaChart, ResponsiveContainer } from "recharts";
 import Shell from "@/components/Shell";
 import { runAgent, supabase } from "@/lib/supabase";
+import { setCurrentSite } from "@/lib/currentSite";
 
 const DAY = 864e5;
 const d10 = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -96,9 +97,9 @@ export default function Projects() {
     {cards.map(c => (<div key={c.site.id} className="card" style={{ marginBottom: 14 }}>
       <div className="row" style={{ marginBottom: 10 }}>
         <div style={{ width: 34, height: 34, borderRadius: 8, background: "var(--acc)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700 }}>{c.site.domain[0].toUpperCase()}</div>
-        <div><b>{c.site.domain}</b> <span className="badge">{c.site.type === "static" ? "HTML" : "WordPress"}</span><div className="muted small">{c.site.gsc_property}</div></div><span className="sp" />
+        <div><b style={{ cursor: "pointer" }} onClick={() => setCurrentSite(c.site.id, c.site.domain)}>{c.site.domain}</b> <span className="badge">{c.site.type === "static" ? "HTML" : "WordPress"}</span><div className="muted small">{c.site.gsc_property}</div></div><span className="sp" />
         <select value={c.site.mode} onChange={e => setMode(c.site, e.target.value)}><option value="dry-run">dry-run</option><option value="live">live</option><option value="paused">paused</option></select>
-        <button onClick={() => run("daily", c.site.id)}>Run now</button><Link href={`/site?site=${c.site.id}`}><button>Details</button></Link></div>
+        <button onClick={() => { setCurrentSite(c.site.id, c.site.domain); run("daily", c.site.id); }}>Run now</button><Link href={`/site?site=${c.site.id}`}><button>Details</button></Link><Link href="/today" onClick={() => setCurrentSite(c.site.id, c.site.domain)}><button className="primary">Open project</button></Link></div>
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 18 }}>
         <div><div className="muted small">Health score</div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4 }}>

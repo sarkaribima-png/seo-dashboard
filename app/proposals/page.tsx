@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runAgent, supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 // Where a new section goes. A position is "before_faq" | "after_faq" | "end" | { after_heading, occurrence }.
 const posMode = (p: any) => (p && typeof p === "object" ? "after_heading" : p || "before_faq");
@@ -41,7 +42,7 @@ export default function Proposals() {
   const cur = (): any => sites.find(x => x.id === site);
   const [rows, setRows] = useState<any[]>([]); const [busy, setBusy] = useState(0); const [msg, setMsg] = useState("");
 
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     let q = supabase.from("proposals").select("*").eq("site_id", site).order("created_at", { ascending: false }).limit(200);

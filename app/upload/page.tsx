@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const TOOLS: Record<string, string> = { ahrefs: "Ahrefs", semrush: "Semrush", moz: "Moz", gsc: "Google Search Console", ubersuggest: "Ubersuggest", generic: "Other tool" };
 const STATE: Record<string, string> = { done: "Imported", partial: "Imported, some rows skipped", failed: "Not imported", processing: "Working…" };
@@ -21,7 +22,7 @@ export default function Upload() {
   const [results, setResults] = useState<Result[]>([]); const [history, setHistory] = useState<any[]>([]); const [note, setNote] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     const { data, error } = await supabase.from("competitor_uploads").select("*").eq("site_id", site).order("created_at", { ascending: false }).limit(20);

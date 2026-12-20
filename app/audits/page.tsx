@@ -4,6 +4,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runAgent, supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const FILTERS: Record<string, (r: any) => boolean> = {
   all: () => true, "H1 issue": r => r.h1 !== 1, "No alt text": r => r.images_no_alt > 0,
@@ -13,7 +14,7 @@ const issues = (r: any) => (r.h1 !== 1 ? 1 : 0) + (r.images_no_alt > 0 ? 1 : 0) 
 export default function Audits() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [rows, setRows] = useState<any[]>([]);
   const [f, setF] = useState("all"); const [msg, setMsg] = useState("");
-  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   useEffect(() => { if (site) supabase.from("page_audits_latest").select("*").eq("site_id", site).limit(1000).then(({ data }) => setRows(data || [])); }, [site]);
   const chart = useMemo(() => Object.keys(FILTERS).filter(k => k !== "all").map(k => ({ issue: k, pages: rows.filter(FILTERS[k]).length })), [rows]);
   const list = useMemo(() => rows.filter(FILTERS[f]).sort((a, b) => issues(b) - issues(a) || b.images_no_alt - a.images_no_alt), [rows, f]);

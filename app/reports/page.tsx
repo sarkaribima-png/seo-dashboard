@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 type Row = { id: number; site_id: string; period: string; period_start: string; period_end: string; json: any; markdown: string; created_at: string };
 
@@ -37,7 +38,7 @@ function Md({ text }: { text: string }) {
 export default function Reports() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [rows, setRows] = useState<Row[]>([]);
   const [sel, setSel] = useState<Row | null>(null); const [msg, setMsg] = useState(""); const [loading, setLoading] = useState(true);
-  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return; setLoading(true);
     const { data, error } = await supabase.from("reports").select("*").eq("site_id", site).order("period_start", { ascending: false }).limit(60);

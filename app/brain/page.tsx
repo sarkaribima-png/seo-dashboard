@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import BrainItems from "@/components/BrainItems";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const PROFILES = ["general", "medical", "finance", "legal", "ecommerce", "local_service"];
 const KINDS = ["fact", "reference", "content", "voice", "faq", "logo", "link"];
@@ -11,7 +12,7 @@ const area: React.CSSProperties = { font: "inherit", color: "inherit", backgroun
 
 export default function SiteBrain() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [f, setF] = useState<any>({}); const [msg, setMsg] = useState("");
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   useEffect(() => { const s = sites.find(x => x.id === site); if (s) setF({ niche: s.niche || "", profile: s.profile || "general", brand_voice: s.brand_voice || "", banned: (s.banned_terms || []).join(", "), reviewer_required: !!s.reviewer_required }); }, [site, sites]);
 
   async function save() {

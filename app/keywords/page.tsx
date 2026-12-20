@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const SRC: Record<string, string> = { striking_distance: "Striking distance", cannibalization: "Cannibalization", tracked_page_mismatch: "Wrong page ranks", competitor_gap: "Content gap" };
 const fmt = (n: any, d = 0) => (n == null ? "–" : Number(n).toLocaleString(undefined, { maximumFractionDigits: d }));
@@ -11,7 +12,7 @@ export default function Keywords() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [rows, setRows] = useState<any[]>([]);
   const [src, setSrc] = useState("all"); const [status, setStatus] = useState("new"); const [dev, setDev] = useState("all"); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
 
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     const { data, error } = await supabase.from("keyword_opps").select("*").eq("site_id", site).order("score", { ascending: false }).limit(500);

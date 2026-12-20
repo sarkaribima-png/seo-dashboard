@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runContent, supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const TABS = ["draft", "approved", "rejected", "all"];
 const List = ({ title, items }: { title: string; items?: any[] }) => (items && items.length ? <div><b>{title}</b><ul>{items.map((x, i) => <li key={i}>{typeof x === "string" ? x : JSON.stringify(x)}</li>)}</ul></div> : null);
@@ -10,7 +11,7 @@ const List = ({ title, items }: { title: string; items?: any[] }) => (items && i
 export default function Briefs() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [tab, setTab] = useState("draft");
   const [rows, setRows] = useState<any[]>([]); const [kw, setKw] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(0);
-  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     let q = supabase.from("content_briefs").select("*").eq("site_id", site).order("created_at", { ascending: false }).limit(100);

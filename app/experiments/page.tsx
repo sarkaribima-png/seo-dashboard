@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const DAY = 864e5, WIN = 14;
 const KIND: Record<string, string> = { title_meta: "Title + meta", schema: "Schema", internal_link: "Internal link", content_add: "New section" };
@@ -14,7 +15,7 @@ async function fetchAll(build: (f: number, t: number) => any) {
 
 export default function Experiments() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [rows, setRows] = useState<any[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState("");
-  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
 
   const load = useCallback(async () => {
     if (!site) return; setBusy(true);

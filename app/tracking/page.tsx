@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { pickSite } from "@/lib/currentSite";
 
 const DEV = ["desktop", "mobile"] as const;
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -17,7 +18,7 @@ export default function Tracking() {
   const [kw, setKw] = useState(""); const [page, setPage] = useState(""); const [prio, setPrio] = useState("urgent"); const [msg, setMsg] = useState(""); const [sel, setSel] = useState<any>(null);
   const [serp, setSerp] = useState<any[]>([]); const [usage, setUsage] = useState(0); const [dev, setDev] = useState("desktop");
 
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     const since = new Date(Date.now() - 120 * 864e5).toISOString().slice(0, 10);

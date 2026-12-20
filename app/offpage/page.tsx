@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const COLS = [["todo", "To do"], ["doing", "Doing"], ["done", "Done"]] as const;
 const LABEL: Record<string, string> = { gbp_post: "Google Business post", review_request: "Review request", citation: "Citation / NAP", outreach: "Outreach", guest_post: "Guest post", pr: "PR" };
@@ -19,7 +20,7 @@ export default function Offpage() {
     supabase.from("offpage_tasks").select("*").eq("site_id", s).order("due", { ascending: true }).limit(500).then(({ data, error }) => { if (error) setMsg("Could not load tasks: " + error.message + " (has schema_v27.sql been run?)"); setTasks(data || []); });
     supabase.from("backlink_log").select("*").eq("site_id", s).order("date_found", { ascending: false }).limit(500).then(({ data }) => setLinks(data || []));
   };
-  useEffect(() => { supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email || "")); supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email || "")); supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   useEffect(() => { if (site) { setF(blank); load(site); } }, [site]);
 
   const blocked = (t: any) => t.needs_reviewer && !t.reviewed_by;

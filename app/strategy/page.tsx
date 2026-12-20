@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const COL: Record<string, string> = { improved: "var(--ok)", worse: "var(--bad)", flat: "var(--warn)", too_early: "var(--mut)", "DATA NOT AVAILABLE": "var(--mut)" };
 const LABEL: Record<string, string> = { improved: "Improved", worse: "Worse", flat: "Flat", too_early: "Too early", "DATA NOT AVAILABLE": "Data not available" };
@@ -27,7 +28,7 @@ export default function Strategy() {
     if (b.error && !a.error) setMsg("Could not load follow-ups: " + b.error.message);
     setRows(b.data || []);
   }, []);
-  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   useEffect(() => { if (site) load(site); }, [site, load]);
 
   async function save() {

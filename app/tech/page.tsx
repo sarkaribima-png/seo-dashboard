@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const SEV: Record<string, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 };
 const EFF: Record<string, number> = { Low: 0, Medium: 1, High: 2 };
@@ -15,7 +16,7 @@ export default function Tech() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [rows, setRows] = useState<any[]>([]);
   const [sev, setSev] = useState("all"); const [msg, setMsg] = useState(""); const [open, setOpen] = useState<string>("");
   const load = (s: string) => supabase.from("tech_issues").select("*").eq("site_id", s).eq("status", "open").limit(5000).then(({ data, error }) => { if (error) setMsg("Could not load: " + error.message + " (has schema_v17.sql been run?)"); setRows(data || []); });
-  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   useEffect(() => { if (site) load(site); }, [site]);
 
   const groups: Group[] = useMemo(() => {

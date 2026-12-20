@@ -4,6 +4,7 @@ import Link from "next/link";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runContent, supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const TABS = ["proposed", "approved", "applied", "verified", "failed", "rolled_back", "rejected", "manual", "all"];
 const path = (u: string) => u.replace(/^https?:\/\/[^/]+/, "") || "/";
@@ -28,7 +29,7 @@ export default function Fixer() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [tab, setTab] = useState("proposed");
   const [rows, setRows] = useState<any[]>([]); const [busy, setBusy] = useState(0); const [msg, setMsg] = useState("");
   const cur = (): any => sites.find(x => x.id === site);
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     const { data, error } = await supabase.from("tech_fixes").select("*").eq("site_id", site).order("created_at", { ascending: false }).limit(500);

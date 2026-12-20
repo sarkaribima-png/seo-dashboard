@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 export default function Rank() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [jobs, setJobs] = useState<any[]>([]);
   const [kw, setKw] = useState(""); const [page, setPage] = useState(""); const [comp, setComp] = useState(""); const [msg, setMsg] = useState("");
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     const { data } = await supabase.from("rank_jobs").select("*").eq("site_id", site).order("created_at", { ascending: false }).limit(50); setJobs(data || []);

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const istDay = (d = new Date()) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);   // UTC+5:30 calendar day
 const path = (u: string) => u.replace(/^https?:\/\/[^/]+/, "") || "/";
@@ -14,7 +15,7 @@ export default function Publisher() {
   const [quota, setQuota] = useState<any[]>([]);
   const today = istDay();
   useEffect(() => {
-    supabase.from("sites").select("id,domain,posts_per_day,profile,reviewer_required,publish_window_start,publish_window_end,mode").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); });
+    supabase.from("sites").select("id,domain,posts_per_day,profile,reviewer_required,publish_window_start,publish_window_end,mode").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); });
     supabase.from("publish_log").select("site_id,cap_day").eq("cap_day", today).then(({ data, error }) => { if (error) setMsg("Could not load: " + error.message + " (has schema_v25.sql been run?)"); setQuota(data || []); });
   }, []);
   const load = (s: string) => {

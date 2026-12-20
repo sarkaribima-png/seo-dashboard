@@ -4,6 +4,7 @@ import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, X
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runAgent, supabase } from "@/lib/supabase";
+import { pickSite, setCurrentSite } from "@/lib/currentSite";
 
 const sum = (a: any[], k: string) => a.reduce((s, r) => s + (r[k] || 0), 0);
 const wpos = (a: any[]) => { const i = sum(a, "impressions"); return i ? a.reduce((s, r) => s + (r.position || 0) * (r.impressions || 0), 0) / i : null; };
@@ -14,7 +15,7 @@ export default function SiteDetail() {
   const [rows, setRows] = useState<any[]>([]); const [counts, setCounts] = useState<any>({});
   const [device, setDevice] = useState("ALL"); const [msg, setMsg] = useState("");
 
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); const q = new URLSearchParams(window.location.search).get("site"); if (data?.length) setSite(data.find((x: any) => x.id === q)?.id || data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); const q = new URLSearchParams(window.location.search).get("site"); if (data?.length) { const hit = data.find((x: any) => x.id === q); if (hit) setCurrentSite(hit.id, hit.domain); setSite(hit?.id || pickSite(data)); } }); }, []);
   useEffect(() => {
     if (!site) return;
     const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);

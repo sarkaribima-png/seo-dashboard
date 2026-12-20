@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const css = "<style>body{font:16px/1.7 system-ui,sans-serif;max-width:720px;margin:20px auto;padding:0 16px;color:#222}img{max-width:100%;height:auto;border-radius:8px}h2{margin-top:1.6em}</style>";
 
@@ -12,7 +13,7 @@ export default function Posts() {
   const cur = sites.find(s => s.id === site);
 
   useEffect(() => {
-    supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); });
+    supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); });
     supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email || ""));
   }, []);
   const load = useCallback(async () => {

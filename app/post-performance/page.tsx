@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
+import { pickSite } from "@/lib/currentSite";
 
 const DAY = 864e5;
 function verdict(days: number, s: any) {
@@ -17,7 +18,7 @@ function verdict(days: number, s: any) {
 
 export default function PostPerf() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [posts, setPosts] = useState<any[]>([]); const [perf, setPerf] = useState<any[]>([]); const [msg, setMsg] = useState("");
-  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(data[0].id); }); }, []);
+  useEffect(() => { supabase.from("sites").select("*").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   const load = useCallback(async () => {
     if (!site) return;
     const since = new Date(Date.now() - 40 * DAY).toISOString().slice(0, 10);
