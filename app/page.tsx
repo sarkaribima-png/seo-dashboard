@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Area, AreaChart, ResponsiveContainer } from "recharts";
 import Shell from "@/components/Shell";
 import { runAgent, supabase } from "@/lib/supabase";
@@ -28,6 +29,8 @@ function Spark({ data, color }: { data: { v: number }[]; color: string }) {
 }
 
 export default function Projects() {
+  const router = useRouter();
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("all") !== "1") router.replace("/today"); }, [router]); // Home = Today's post; Projects stays at /?all=1
   const [sites, setSites] = useState<any[]>([]); const [gsc, setGsc] = useState<any[]>([]); const [kws, setKws] = useState<any[]>([]); const [rk, setRk] = useState<any[]>([]);
   const [audits, setAudits] = useState<any[]>([]); const [props, setProps] = useState<any[]>([]); const [posts, setPosts] = useState<any[]>([]);
   const [dev, setDev] = useState<"desktop" | "mobile">("desktop"); const [msg, setMsg] = useState(""); const [loading, setLoading] = useState(true);

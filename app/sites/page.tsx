@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import Shell from "@/components/Shell";
 import { supabase } from "@/lib/supabase";
 
@@ -45,34 +46,7 @@ export default function Sites() {
     <h1>Sites</h1>
     <p className="muted small">Every site the agent works on. Add a new one here. No code or file edits needed.</p>
     {msg && <p className="small" style={{ color: "#f85149" }}>{msg}</p>}
-    <div className="card" style={{ display: "grid", gap: 8 }}>
-      <b>Add a site</b>
-      <input placeholder="Domain, e.g. drashishkhareplasticsurgeon.com" value={domain} onChange={e => setDomain(e.target.value)} />
-      <div className="row" style={{ marginBottom: 0 }}>
-        <select value={type} onChange={e => setType(e.target.value)}><option value="wordpress">WordPress</option><option value="static">Plain HTML site</option></select>
-        <select value={niche} onChange={e => setNiche(e.target.value)}><option value="medical">Medical / clinic</option><option value="general">Other business</option></select>
-        <input style={{ flex: 1, minWidth: 220 }} placeholder="Medical reviewer name (optional), e.g. Dr. Ashish Khare" value={reviewer} onChange={e => setReviewer(e.target.value)} />
-      </div>
-      <div className="row" style={{ marginBottom: 0 }}>
-        <label className="small">Posts per day <select value={ppd} onChange={e => setPpd(+e.target.value)}>{[0, 1, 2, 3].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
-        <label className="small"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Autopilot: agent picks topics, writes and publishes daily{niche === "medical" || reviewer.trim() ? " (medical: reviewer must still approve each post)" : ""}</label>
-      </div>
-      {type === "static" && <div className="row" style={{ marginBottom: 0 }}>
-        <select value={proto} onChange={e => setProto(e.target.value)}><option value="ftp">FTP</option><option value="ftps">FTPS (FTP over TLS)</option><option value="sftp">SFTP</option></select>
-        <input placeholder="Web-root folder (public_html)" value={root} onChange={e => setRoot(e.target.value)} />
-        <input placeholder="Blog folder (blog)" value={blog} onChange={e => setBlog(e.target.value)} />
-        <input style={{ flex: 1, minWidth: 220 }} placeholder="Template page URL for new posts (optional)" value={tpl} onChange={e => setTpl(e.target.value)} />
-      </div>}
-      <input placeholder="Search Console property (leave empty to use https://domain/)" value={gsc} onChange={e => setGsc(e.target.value)} />
-      <div><button className="ok" onClick={add}>Add site</button></div>
-    </div>
-    {done && <div className="card small" style={{ borderColor: "#3fb950" }}><b>{done.d} added. Two things left (they need your login, so they cannot be done from here):</b>
-      <ol>
-        <li>Search Console: open the property <code>{done.gsc}</code> → Settings → Users and permissions → Add user → <code>seo-agent@seo-agent-512716.iam.gserviceaccount.com</code> (Restricted).</li>
-        {done.type === "wordpress" ? <li>WordPress: install the SEO Agent Bridge plugin, then add two GitHub secrets in the seo-Agent repo: <code>{done.prefix}_WP_USER</code> and <code>{done.prefix}_WP_APP_PASSWORD</code> (an Application Password).</li>
-          : <li>Plain HTML site: add three GitHub secrets in the seo-Agent repo: <code>{done.prefix}_FTP_HOST</code>, <code>{done.prefix}_FTP_USER</code>, <code>{done.prefix}_FTP_PASSWORD</code>. Use a dedicated FTP user limited to this site's folder if your host allows it. For blog posts, the site needs a sitemap.xml and, in the blog index page, a comment <code>&lt;!--SAB-POSTS--&gt;</code> where the list should start.</li>}
-      </ol>
-      Then go to Overview and run the agent. The new site appears there.</div>}
+    <div className="card"><Link href="/sites/new"><button className="ok">Add a site</button></Link> <span className="small muted">A short guided form. It checks the connection and stores the logins safely.</span></div>
     <div className="card tw"><table><thead><tr><th>Site</th><th>Type</th><th>Search Console</th><th>Mode</th><th>Daily posts</th><th></th></tr></thead><tbody>
       {list.map(s => (<tr key={s.id} style={{ opacity: s.active === false ? .5 : 1 }}>
         <td className="small"><b>{s.domain}</b><div className="muted">id: {s.id}</div></td><td className="small">{s.type === "static" ? "HTML" : "WordPress"}</td><td className="small">{s.gsc_property || "–"}</td>
