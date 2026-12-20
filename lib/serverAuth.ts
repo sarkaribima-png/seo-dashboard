@@ -15,9 +15,10 @@ export async function userFromRequest(req: Request) {
 // Who may add sites: anyone who already owns/administers a site, or (first-ever setup) anyone while nobody is a member yet.
 export async function canCreateSites(admin: ReturnType<typeof adminClient>, userId: string) {
   if (!admin) return false;
-  const mine = await admin.from("site_members").select("site_id", { count: "exact", head: true }).eq("user_id", userId);
-  if ((mine.count || 0) > 0) return true;
-  const all = await admin.from("site_members").select("site_id", { count: "exact", head: true });
+  // no `head: true`: PostgREST answers a HEAD on a missing table with an empty 404, which supabase-js reports as "no error, no rows"
+  const mine = await admin.from("site_members").select("site_id", { count: "exact" }).eq("user_id", userId).limit(1);
+  if (!mine.error && (mine.count || 0) > 0) return true;
+  const all = await admin.from("site_members").select("site_id", { count: "exact" }).limit(1);
   return !all.error && (all.count || 0) === 0;
 }
 export async function isMember(admin: ReturnType<typeof adminClient>, userId: string, site: string) {

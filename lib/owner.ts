@@ -56,6 +56,8 @@ export const isMedical = (s: any) =>
 
 // Plain message when a table is not set up yet or a call fails: no technical words for the owner.
 export const plainError = (e: any) => {
+  // Messages raised on purpose by our own database functions (code P0001, e.g. "This item is already skipped.") are already plain English.
+  if (e?.code === "P0001" && e?.message) return String(e.message);
   const m = String(e?.message || e || "");
   if (/content_plan|site_settings_owner|does not exist|schema cache|not found/i.test(m)) return "This part is not ready yet. Please ask your SEO helper to finish the setup.";
   if (/permission|policy|jwt|not authenticated|401|403/i.test(m)) return "You do not have permission to do that. Please sign in again or ask your SEO helper.";
