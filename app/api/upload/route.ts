@@ -9,7 +9,7 @@ const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.lengt
 
 function plainDbError(msg: string) {
   if (/competitor_uploads|upload_id|competitor_domain|source_tool|difficulty|42P01|42703|does not exist|schema cache/i.test(msg))
-    return "The upload tables are not ready yet. Ask your developer to run schema_v31.sql once, then try again.";
+    return "The upload area is not ready yet. Please ask your web helper to finish the latest update, then try again.";
   if (/row-level security|permission denied|42501|jwt/i.test(msg)) return "You are not allowed to add data for this site. Sign in again, or ask the site owner for access.";
   return "We could not save the data just now. Nothing was lost: try the same file again in a few minutes (repeated rows are merged, not doubled).";
 }

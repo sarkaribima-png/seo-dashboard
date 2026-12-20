@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runAgent, supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 // Where a new section goes. A position is "before_faq" | "after_faq" | "end" | { after_heading, occurrence }.
 const posMode = (p: any) => (p && typeof p === "object" ? "after_heading" : p || "before_faq");
@@ -23,7 +24,7 @@ function Placement({ r, reload }: { r: any; reload: () => void }) {
     const position = mode === "after_heading" ? { after_heading: text.trim(), ...(occ > 1 ? { occurrence: occ } : {}) } : mode;
     if (JSON.stringify(position) === JSON.stringify(p ?? "before_faq")) return;
     const { error } = await supabase.from("proposals").update({ new: { ...r.new, position }, reviewed_by: null, reviewed_at: null }).eq("id", r.id).eq("status", "pending");
-    if (error) alert("Could not save the placement: " + error.message + (error.message.includes("policy") ? "\n\nRun schema_v19.sql in Supabase first." : "")); else reload();
+    if (error) alert("Could not save the placement: " + plainDb(error)); else reload();
   }
   return (<div className="small" style={{ margin: "6px 0" }}>
     <span className="muted">Place it: </span>
@@ -56,14 +57,14 @@ export default function Proposals() {
     setBusy(id);
     const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("proposals").update({ status, decided_at: new Date().toISOString(), decided_by: u.user?.email }).eq("id", id).eq("status", from);
-    setBusy(0); if (error) alert(error.message); else load();
+    setBusy(0); if (error) alert(plainDb(error)); else load();
   }
   async function review(r: any) {
     const who = cur()?.reviewer_name || "the reviewer";
     if (!confirm(`Confirm that ${who} has read this section and it is medically correct.`)) return;
     const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("proposals").update({ reviewed_by: cur()?.reviewer_name || u.user?.email, reviewed_at: new Date().toISOString() }).eq("id", r.id);
-    if (error) { alert("Could not save the review: " + error.message + (error.message.includes("reviewed") ? "\n\nRun schema_v10.sql in Supabase first." : "")); return; }
+    if (error) { alert("Could not save the review: " + plainDb(error)); return; }
     load();
   }
   async function run() { setMsg("Starting…"); const r = await runAgent("daily"); setMsg(r.message); }

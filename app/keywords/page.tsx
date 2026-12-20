@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const SRC: Record<string, string> = { striking_distance: "Striking distance", cannibalization: "Cannibalization", tracked_page_mismatch: "Wrong page ranks", competitor_gap: "Content gap" };
 const fmt = (n: any, d = 0) => (n == null ? "–" : Number(n).toLocaleString(undefined, { maximumFractionDigits: d }));
@@ -16,7 +17,7 @@ export default function Keywords() {
   const load = useCallback(async () => {
     if (!site) return;
     const { data, error } = await supabase.from("keyword_opps").select("*").eq("site_id", site).order("score", { ascending: false }).limit(500);
-    if (error) setMsg(error.message.includes("keyword_opps") ? "Table keyword_opps is missing: run schema_v18.sql in Supabase once." : error.message);
+    if (error) setMsg(plainDb(error));
     setRows(data || []);
   }, [site]);
   useEffect(() => { load(); }, [load]);
@@ -50,6 +51,6 @@ export default function Keywords() {
         <td><b>{r.priority}</b></td><td className="small">{SRC[r.source] || r.source}</td>
         <td style={{ whiteSpace: "nowrap" }}>{r.status === "new" ? (<><button onClick={() => decide(r.id, "approved")}>Approve</button> <button onClick={() => decide(r.id, "rejected")}>Skip</button></>) : <span className="muted small">{r.status}</span>}
           {(r.status === "approved" || r.status === "rejected") && <button onClick={() => decide(r.id, "new")}>Undo</button>}</td></tr>))}
-        {!sorted.length && <tr><td colSpan={11} className="muted">Nothing here yet. Run schema_v18.sql once, then Actions → keywords (or Refresh now).</td></tr>}</tbody></table>
+        {!sorted.length && <tr><td colSpan={11} className="muted">Nothing here yet. Keyword ideas appear after the next keyword check (or press Refresh now).</td></tr>}</tbody></table>
       <p className="muted small">Hover a row for the reason. Wrong-page and cannibalization rows are advice only: merging, redirects or noindex always need your approval and are never automatic. Medical topics need doctor review before publishing.</p></div></Shell>);
 }

@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Shell from "@/components/Shell";
 import { supabase, runContent } from "@/lib/supabase";
+import { plainDb } from "@/lib/plainDb";
 
 const NA = "DATA NOT AVAILABLE";
 const GC: Record<string, string> = { A: "var(--ok)", B: "var(--ok)", C: "var(--warn)", D: "var(--bad)" };
@@ -43,7 +44,7 @@ export default function Performance() {
   const load = (s: string) => {
     setMsg(""); setWeek("");
     supabase.from("agent_scorecards").select("*").eq("scope", s).order("week", { ascending: false }).limit(600).then(({ data, error }) => {
-      if (error) setMsg("Could not load: " + error.message + " (has schema_v26.sql been run? then run the 'evaluator' workflow once)");
+      if (error) setMsg("Could not load: " + plainDb(error));
       setRows(data || []); if (data?.length) setWeek(data[0].week);
     });
     const m = new Date(); m.setUTCDate(1); m.setUTCHours(0, 0, 0, 0);
@@ -107,7 +108,7 @@ export default function Performance() {
     <div className="grid g2" style={{ marginBottom: 14 }}>
       <div className="card"><h2>Open technical issues, week by week</h2>{scope === "ALL" ? <p className="muted small">Pick a site.</p> : <Trend pts={trend} />}</div>
       <div className="card"><h2>Claude cost this month</h2>
-        {usage === null ? <p className="muted small">llm_usage not readable (schema_v22.sql?). {NA}</p> : !cost.length ? <p className="muted small">No Claude calls logged this month.</p> :
+        {usage === null ? <p className="muted small">Cost numbers cannot be read yet. {NA}</p> : !cost.length ? <p className="muted small">No Claude calls logged this month.</p> :
           <div className="tw"><table><tbody>{cost.map(([a, v]) => <tr key={a}><td>{LABEL[a] || a}</td><td style={{ textAlign: "right" }}>${v.toFixed(3)}</td></tr>)}
             <tr><td><b>Total</b></td><td style={{ textAlign: "right" }}><b>${costTotal.toFixed(2)}</b></td></tr></tbody></table></div>}
         <p className="muted small">Cost is an estimate from token counts and editable prices in llm.py.</p></div></div>

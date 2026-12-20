@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { supabase, runContent } from "@/lib/supabase";
+import { Empty, Next, Notice, Skeleton } from "@/components/ui";
 
 type Item = { key: string; site_id: string; domain: string; task: string; what: string; code: string; why: string; fix: string; retry_action: string | null; detail: string; since: string };
 type Data = { attention: Item[]; waiting: Item[]; ok: number; skipped: number; checked_at: string };
@@ -44,29 +45,32 @@ export default function Status() {
 
   const a = data?.attention || [], w = data?.waiting || [];
   return (<Shell>
-    <div className="row"><h1 style={{ margin: 0 }}>Status</h1><span className="sp" />
-      <select value={site} onChange={e => setSite(e.target.value)}><option value="all">All sites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.domain}</option>)}</select>
-      <button onClick={() => load(site)} disabled={loading}>{loading ? "Loading..." : "Refresh"}</button></div>
-    {err && <p className="small down">{err}</p>}
-    {data && <p className="muted small">{a.length ? <b className="down">{a.length} thing{a.length > 1 ? "s" : ""} need{a.length > 1 ? "" : "s"} your attention.</b> : <b className="up">Nothing needs your attention.</b>} {w.length} waiting for the right time, {data.ok} running fine. Last checked {when(data.checked_at)}.</p>}
+    <div className="pagehead"><h1>Needs attention</h1><span className="sp" />
+      <select value={site} onChange={e => setSite(e.target.value)} aria-label="Website"><option value="all">All websites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.domain}</option>)}</select>
+      <button onClick={() => load(site)} disabled={loading}>{loading ? "Checking…" : "Check again"}</button></div>
+    <p className="lede">Anything that did not finish is listed here, with the reason and what to do.</p>
+    {err && <Notice kind="bad">{err}</Notice>}
+    {loading && !data && <Skeleton rows={2} h={110} />}
+    {data && <Notice kind={a.length ? "bad" : "ok"}>{a.length ? <b>{a.length} {a.length > 1 ? "things need" : "thing needs"} your attention.</b> : <b>Nothing needs your attention.</b>} {w.length} waiting for the right time, {data.ok} running fine. Last checked {when(data.checked_at)}.</Notice>}
 
-    <div className="card" style={{ marginBottom: 14 }}><h2>Needs attention</h2>
-      {!a.length && <p className="muted">{loading ? "Loading..." : "All good. Nothing failed that you need to act on."}</p>}
-      {a.map(it => (<div key={it.key} style={{ borderLeft: "4px solid var(--bad)", paddingLeft: 12, margin: "0 0 16px" }}>
+    <div className="panel" style={{ marginBottom: 14 }}><h2>Did not finish</h2>
+      {!a.length && !loading && <Empty title="All good" text="Nothing failed that you need to act on. If something does, it will show up here with a reason." />}
+      <div className="stack">{a.map(it => (<div key={it.key} style={{ borderLeft: "5px solid var(--bad)", paddingLeft: 14 }}>
         <div><b>{it.what}</b> <span className="badge">{it.domain}</span> <span className="muted small">since {when(it.since)}</span></div>
-        <div className="small" style={{ marginTop: 4 }}><b>Why:</b> {it.why}</div>
+        <div className="small" style={{ marginTop: 6 }}><b>Why:</b> {it.why}</div>
         <div className="small"><b>What to do:</b> {it.fix}</div>
-        <div className="row" style={{ marginTop: 8, marginBottom: 0 }}>
-          {it.retry_action && <button className="pri" disabled={busy === it.key} onClick={() => retry(it)}>{busy === it.key ? "Starting..." : "Retry"}</button>}
-          <button onClick={() => copy(it)}>Copy details for my web helper</button>
-          {note[it.key] && <span className="small muted">{note[it.key]}</span>}</div>
-      </div>))}</div>
+        <div className="btnrow" style={{ marginTop: 10 }}>
+          {it.retry_action && <button className="pri" disabled={busy === it.key} onClick={() => retry(it)}>{busy === it.key ? "Starting…" : "Try again"}</button>}
+          <button onClick={() => copy(it)}>Copy details for my web helper</button></div>
+        {note[it.key] && <p className="small" role="status" style={{ margin: "8px 0 0" }}>{note[it.key]}</p>}
+        <Next>{it.retry_action ? "Try again starts the task now. It takes 2 to 5 minutes. If it fails again, copy the details and send them to your web helper." : "Copy the details and send them to your web helper. Nothing else is needed from you."}</Next>
+      </div>))}</div></div>
 
-    <div className="card tw"><h2>Waiting (nothing is wrong)</h2>
+    <div className="panel tw"><h2>Waiting, nothing is wrong</h2>
       <p className="muted small">These were left for later on purpose. They run by themselves when the time or the approval is right.</p>
       <table><thead><tr><th>Site</th><th>What</th><th>Waiting because</th><th>What to do</th></tr></thead><tbody>
         {w.map(it => (<tr key={it.key}><td className="small">{it.domain}</td><td>{it.what.replace(/ was not /, " will be ").replace(/ did not /, " will ")}</td>
-          <td className="small"><span className="badge" style={{ color: "var(--warn)" }}>Waiting</span> {it.why}</td><td className="small">{it.fix}</td></tr>))}
+          <td className="small"><span className="pill warn">Waiting</span> {it.why}</td><td className="small">{it.fix}</td></tr>))}
         {!w.length && <tr><td colSpan={4} className="muted">Nothing is waiting.</td></tr>}</tbody></table></div>
   </Shell>);
 }

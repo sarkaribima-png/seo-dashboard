@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const COLS = [["todo", "To do"], ["doing", "Doing"], ["done", "Done"]] as const;
 const LABEL: Record<string, string> = { gbp_post: "Google Business post", review_request: "Review request", citation: "Citation / NAP", outreach: "Outreach", guest_post: "Guest post", pr: "PR" };
@@ -17,7 +18,7 @@ export default function Offpage() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [tasks, setTasks] = useState<any[]>([]); const [links, setLinks] = useState<any[]>([]);
   const [msg, setMsg] = useState(""); const [open, setOpen] = useState<number | null>(null); const [showSkipped, setShowSkipped] = useState(false); const [f, setF] = useState<any>(blank); const [email, setEmail] = useState("");
   const load = (s: string) => {
-    supabase.from("offpage_tasks").select("*").eq("site_id", s).order("due", { ascending: true }).limit(500).then(({ data, error }) => { if (error) setMsg("Could not load tasks: " + error.message + " (has schema_v27.sql been run?)"); setTasks(data || []); });
+    supabase.from("offpage_tasks").select("*").eq("site_id", s).order("due", { ascending: true }).limit(500).then(({ data, error }) => { if (error) setMsg("Could not load tasks: " + plainDb(error)); setTasks(data || []); });
     supabase.from("backlink_log").select("*").eq("site_id", s).order("date_found", { ascending: false }).limit(500).then(({ data }) => setLinks(data || []));
   };
   useEffect(() => { supabase.auth.getSession().then(({ data }) => setEmail(data.session?.user.email || "")); supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
@@ -31,7 +32,7 @@ export default function Offpage() {
     try { await navigator.clipboard.writeText(t.draft || ""); setMsg("Draft copied. Post / send it yourself; this page never sends anything."); } catch { setMsg("Copy not allowed by the browser: open the draft and select the text by hand."); }
   }
   async function patch(t: any, d: any, ok: string) {
-    const { error } = await supabase.from("offpage_tasks").update(d).eq("id", t.id); setMsg(error ? "Could not update: " + error.message : ok); load(site);
+    const { error } = await supabase.from("offpage_tasks").update(d).eq("id", t.id); setMsg(error ? "Could not update: " + plainDb(error) : ok); load(site);
   }
   async function move(t: any, status: string) {
     if (status === "done" && blocked(t)) return setMsg("Cannot mark done: medical site, reviewer name not recorded yet.");
@@ -48,7 +49,7 @@ export default function Offpage() {
     if (!okUrl(f.source_url) || !okUrl(f.target_url)) return setMsg("Source URL and target URL must start with http:// or https://");
     const row = { site_id: site, source_url: f.source_url.trim(), target_url: f.target_url.trim(), anchor: f.anchor.trim() || null, type: f.type, status: f.status, date_found: f.date_found };
     const { error } = f.id ? await supabase.from("backlink_log").update(row).eq("id", f.id) : await supabase.from("backlink_log").insert({ ...row, added_by: email || "dashboard" });
-    setMsg(error ? "Could not save: " + error.message : f.id ? "Backlink updated." : "Backlink added."); if (!error) { setF(blank); load(site); }
+    setMsg(error ? "Could not save: " + plainDb(error) : f.id ? "Backlink updated." : "Backlink added."); if (!error) { setF(blank); load(site); }
   }
   const set = (k: string) => (e: any) => setF({ ...f, [k]: e.target.value });
 

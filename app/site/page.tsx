@@ -5,6 +5,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runAgent, supabase } from "@/lib/supabase";
 import { pickSite, setCurrentSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const sum = (a: any[], k: string) => a.reduce((s, r) => s + (r[k] || 0), 0);
 const wpos = (a: any[]) => { const i = sum(a, "impressions"); return i ? a.reduce((s, r) => s + (r.position || 0) * (r.impressions || 0), 0) / i : null; };
@@ -20,7 +21,7 @@ export default function SiteDetail() {
     if (!site) return;
     const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     supabase.from("gsc_by_day").select("*").eq("site_id", site).gte("date", since).order("date").then(({ data }) => setRows(data || []));
-    const c = (s: string) => supabase.from("proposals").select("id", { count: "exact", head: true }).eq("site_id", site).eq("status", s);
+    const c = (s: string) => supabase.from("proposals").select("id", { count: "exact" }).eq("site_id", site).eq("status", s).limit(1);
     Promise.all(["pending", "approved", "applied", "failed"].map(c)).then(r => setCounts({ pending: r[0].count, approved: r[1].count, applied: r[2].count, failed: r[3].count }));
   }, [site]);
 
@@ -45,7 +46,7 @@ export default function SiteDetail() {
   async function setMode(mode: string) {
     if (mode === "live" && !confirm("Live mode: approved AND new title/meta proposals will be applied to the site (1 page/day). Continue?")) return;
     const { error } = await supabase.from("sites").update({ mode }).eq("id", site);
-    if (error) alert(error.message); else setSites(sites.map(s => (s.id === site ? { ...s, mode } : s)));
+    if (error) alert(plainDb(error)); else setSites(sites.map(s => (s.id === site ? { ...s, mode } : s)));
   }
   async function run(cmd: string) { setMsg("Starting…"); const r = await runAgent(cmd, undefined, site); setMsg(r.message); }
   const Kpi = ({ l, v, d, inv }: any) => (<div className="card kpi"><div className="l">{l}</div><div className="v">{v}</div>

@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const COL: Record<string, string> = { improved: "var(--ok)", worse: "var(--bad)", flat: "var(--warn)", too_early: "var(--mut)", "DATA NOT AVAILABLE": "var(--mut)" };
 const LABEL: Record<string, string> = { improved: "Improved", worse: "Worse", flat: "Flat", too_early: "Too early", "DATA NOT AVAILABLE": "Data not available" };
@@ -21,11 +22,11 @@ export default function Strategy() {
   const load = useCallback(async (s: string) => {
     setMsg("");
     const a = await supabase.from("site_goals").select("*").eq("site_id", s).maybeSingle();
-    if (a.error) setMsg("Could not load goals: " + a.error.message + " (has schema_v24.sql been run?)");
+    if (a.error) setMsg("Could not load goals: " + plainDb(a.error));
     setExists(!!a.data);
     setG(a.data ? { goal_text: a.data.goal_text || "", kw: (a.data.target_keywords || []).join("\n"), pages: (a.data.money_pages || []).join("\n"), cap: a.data.monthly_post_cap ?? 8, level: a.data.autonomy_level ?? 2, active: a.data.active !== false } : EMPTY);
     const b = await supabase.from("change_log_followups").select("*").eq("site_id", s).order("applied_at", { ascending: false }).limit(300);
-    if (b.error && !a.error) setMsg("Could not load follow-ups: " + b.error.message);
+    if (b.error && !a.error) setMsg("Could not load follow-ups: " + plainDb(b.error));
     setRows(b.data || []);
   }, []);
   useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
@@ -34,7 +35,7 @@ export default function Strategy() {
   async function save() {
     const row = { site_id: site, goal_text: g.goal_text.trim(), target_keywords: lines(g.kw), money_pages: lines(g.pages), monthly_post_cap: Math.max(0, Math.floor(+g.cap || 0)), autonomy_level: +g.level, active: g.active, updated_at: new Date().toISOString() };
     const { error } = exists ? await supabase.from("site_goals").update(row).eq("site_id", site) : await supabase.from("site_goals").insert(row);
-    setMsg(error ? "Could not save: " + error.message : "Goals saved."); if (!error) load(site);
+    setMsg(error ? "Could not save: " + plainDb(error) : "Goals saved."); if (!error) load(site);
   }
 
   const list = rows.filter(r => flt === "all" || r.verdict === flt);

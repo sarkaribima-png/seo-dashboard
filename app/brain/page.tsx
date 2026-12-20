@@ -5,6 +5,7 @@ import SiteSelect from "@/components/SiteSelect";
 import BrainItems from "@/components/BrainItems";
 import { supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const PROFILES = ["general", "medical", "finance", "legal", "ecommerce", "local_service"];
 const KINDS = ["fact", "reference", "content", "voice", "faq", "logo", "link"];
@@ -18,7 +19,7 @@ export default function SiteBrain() {
   async function save() {
     const banned_terms = f.banned.split(",").map((x: string) => x.trim()).filter(Boolean);
     const { error } = await supabase.from("sites").update({ niche: f.niche, profile: f.profile, brand_voice: f.brand_voice, banned_terms, reviewer_required: f.reviewer_required }).eq("id", site);
-    setMsg(error ? error.message : "Saved ✓"); setTimeout(() => setMsg(""), 3000);
+    setMsg(error ? plainDb(error) : "Saved ✓"); setTimeout(() => setMsg(""), 3000);
   }
   return (<Shell>
     <div className="row"><h1 style={{ margin: 0 }}>Site Brain</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} /></div>

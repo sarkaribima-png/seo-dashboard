@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 
 // GET /api/status[?site=<id>]  ->  what needs attention, what is only waiting (skipped by design), and how many tasks are fine.
 // Reads task_status (schema_v34.sql) with the signed-in person's own token, so row security applies. Newest row per (site, task) is the current status.
-const RETRY_OK = ["write", "publish", "rank", "track", "watch", "serp", "postperf", "onpage", "briefs", "keywords", "tech", "report", "plan", "fixer", "evaluate"];   // = /api/content-run commands
+const RETRY_OK = ["write", "publish", "rank", "track", "watch", "serp", "postperf", "onpage", "briefs", "keywords", "tech", "report", "plan", "fixer", "evaluate", "contentplan", "publisher"];   // = /api/content-run commands
 const FAILED_MAX_DAYS = 30;   // an old failure nobody retried stops being shown
 const WAITING_MAX_DAYS = 3;   // a wait that was never repeated is stale (the post was published or removed)
 const DAY = 86400000;

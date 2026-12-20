@@ -10,12 +10,15 @@ import { supabase } from "@/lib/supabase";
 import { PlanItem, confidenceLabel, isMedical, isoDay, itemDay, niceDate, plainError, typeLabel, whyParts } from "@/lib/owner";
 import { approveItem, ownTopic, skipItem, swapTopic } from "@/lib/ownerActions";
 import { pickSite } from "@/lib/currentSite";
+import { Empty, Next, Notice, Skeleton, useConfirm, useFlash } from "@/components/ui";
+import GettingStarted from "@/components/GettingStarted";
 
 const OPEN = ["suggested"];
 
 export default function Today() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [rows, setRows] = useState<PlanItem[]>([]);
-  const [loading, setLoading] = useState(true); const [err, setErr] = useState(""); const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true); const [err, setErr] = useState(""); const [busy, setBusy] = useState(false);
+  const { flash, show, clear } = useFlash(); const [confirm, dialog] = useConfirm();
   const [changing, setChanging] = useState(false); const [own, setOwn] = useState("");
   const cur = sites.find(s => s.id === site);
 
@@ -35,46 +38,64 @@ export default function Today() {
   const others = open.filter(r => pick && r.id !== pick.id);
   const lastDone = rows.filter(r => !OPEN.includes(r.status) && itemDay(r) === today)[0];
 
-  async function act(fn: () => Promise<{ ok: boolean; message: any }>) {
-    setBusy(true); setMsg(""); const r = await fn(); setBusy(false);
-    setMsg(r.ok ? r.message : plainError(r.message)); if (r.ok) { setChanging(false); setOwn(""); load(); }
+  async function act(fn: () => Promise<{ ok: boolean; message: any }>, undo?: () => void) {
+    setBusy(true); clear(); const r = await fn(); setBusy(false);
+    if (r.ok) { show("ok", r.message, undo); setChanging(false); setOwn(""); load(); } else show("bad", plainError(r.message));
+  }
+  async function approve(it: PlanItem) {
+    if (!(await confirm({ title: "Approve this topic?", yes: "Approve", body: <>The post <b>“{it.title}”</b> will be written next. {isMedical(cur) ? `${cur?.reviewer_name || "The doctor"} reads it before anything goes live.` : "You can read it before it goes live."} After you approve, you can stop it any time before it is published, on the Posts to review page.</> }))) return;
+    act(() => approveItem(it));
+  }
+  async function skip(it: PlanItem) {
+    if (!(await confirm({ title: "Skip this topic?", yes: "Skip topic", danger: true, body: <>Nothing will be written for <b>“{it.title}”</b>. You can undo this straight afterwards.</> }))) return;
+    act(() => skipItem(it), async () => {
+      const r = await supabase.from("content_plan").update({ status: "suggested", reason: null }).eq("id", it.id);
+      if (r.error) show("bad", "We could not undo that. The topic is still skipped. Nothing else was changed."); else { show("ok", "Put back. The topic is waiting for your OK again."); load(); }
+    });
   }
   const w = pick ? whyParts(pick.why) : { reason: "", benefit: "" }; const conf = pick ? confidenceLabel(pick.confidence) : "";
 
   return (<Shell>
-    <div className="row"><h1 style={{ margin: 0 }}>Today's post</h1><span className="sp" />{sites.length > 1 && <SiteSelect sites={sites} value={site} onChange={s => { setSite(s); setChanging(false); setMsg(""); }} />}</div>
+    {dialog}
+    <div className="pagehead"><h1>Today's post</h1><span className="sp" />{sites.length > 1 && <SiteSelect sites={sites} value={site} onChange={s => { setSite(s); setChanging(false); clear(); }} />}</div>
+    <p className="lede">One topic at a time. Check it, then approve it, change it or skip it.</p>
     <ReviewBanner site={cur} />
-    {err && <div className="card" style={{ marginBottom: 14, borderColor: "var(--warn)" }}>{err}</div>}
-    {loading && <p className="muted">Loading…</p>}
-    {!loading && !err && !pick && <div className="card"><h2>Nothing to decide today</h2>
-      <p className="muted small" style={{ margin: 0 }}>{lastDone ? "Today's topic is already handled." : "There are no new topic suggestions waiting for you."} <Link href="/plan">See the full plan</Link></p>
-      {!lastDone && <p style={{ marginBottom: 0 }}>Upload your competitor files, then <CreatePlanButton site={site} /></p>}
-      {lastDone && <p style={{ marginBottom: 0 }}><b>{lastDone.title}</b> <StatusChip status={lastDone.status} /></p>}</div>}
-    {pick && <div className="card" style={{ maxWidth: 760 }}>
-      <div className="row" style={{ marginBottom: 4 }}><span className="muted small">{itemDay(pick) === today ? "For today" : `Coming up, ${niceDate(itemDay(pick))}`}</span><span className="sp" /><StatusChip status={pick.status} /></div>
-      <h1 style={{ fontSize: 24, marginBottom: 8 }}>{pick.title}</h1>
-      <div className="small muted" style={{ marginBottom: 12 }}>{[typeLabel(pick.post_type), conf].filter(Boolean).join(" · ")}</div>
-      <h2>Why this topic</h2>
-      <p style={{ marginTop: 0 }}>{w.reason || "DATA NOT AVAILABLE"}</p>
-      <h2>How it helps your website</h2>
-      <p style={{ marginTop: 0 }}>{w.benefit || "It adds a new page that people can find when they search for this subject on Google."}</p>
-      {isMedical(cur) && <p className="small" style={{ color: "var(--warn)" }}>{cur?.reviewer_name || "The doctor"} will read this post before it goes live.</p>}
-      <div className="row" style={{ marginTop: 14, marginBottom: 0 }}>
-        <button className="ok" disabled={busy} onClick={() => act(() => approveItem(pick))}>Approve</button>
-        <button disabled={busy} onClick={() => setChanging(!changing)}>Change topic</button>
-        <button disabled={busy} onClick={() => { if (confirm("Skip this topic? Nothing will be written for it.")) act(() => skipItem(pick)); }}>Skip</button>
-        {msg && <span className="small muted">{msg}</span>}</div>
+    {flash && <Notice kind={flash.kind} action={flash.undo ? { label: "Undo", onClick: () => { const u = flash.undo!; clear(); u(); } } : undefined}>{flash.text}</Notice>}
+    {err && <Notice kind="warn">{err}</Notice>}
+    {loading && <Skeleton rows={1} h={300} />}
+    {!loading && !err && !pick && (lastDone || rows.length > 0 ? <div className="panel"><h2>Nothing to decide today</h2>
+      <p className="muted" style={{ marginTop: 0 }}>{lastDone ? "Today's topic is already handled." : "There are no new topic suggestions waiting for you."}</p>
+      {lastDone && <p><b>{lastDone.title}</b> <StatusChip status={lastDone.status} /></p>}
+      <div className="btnrow"><Link href="/plan"><button className="pri">See the full plan</button></Link><CreatePlanButton site={site} label="Update my plan" /></div>
+      <Next>New topics appear here as soon as your plan has them.</Next></div>
+      : <Empty title="Upload competitor files to get started" text="Your plan is built from the files you upload from your SEO tools. Once you have uploaded some, we suggest one topic at a time here.">
+          <div className="btnrow" style={{ justifyContent: "center" }}><Link href="/upload"><button className="pri">Upload competitor files</button></Link></div>
+          <Next>We read your files, then you create a plan, then the topics show up here for your OK.</Next></Empty>)}
+    {pick && <div className="panel hero" style={{ maxWidth: 780 }}>
+      <div className="row" style={{ marginBottom: 4 }}><span className="chip">{itemDay(pick) === today ? "For today" : `Coming up, ${niceDate(itemDay(pick))}`}</span><span className="sp" /><StatusChip status={pick.status} /></div>
+      <h2 style={{ fontFamily: "var(--serif)", fontSize: 26, lineHeight: 1.25, margin: "8px 0" }}>{pick.title}</h2>
+      <div className="small muted" style={{ marginBottom: 16 }}>{[typeLabel(pick.post_type), conf].filter(Boolean).join(", ")}</div>
+      <dl className="facts" style={{ gridTemplateColumns: "1fr", gap: 2 }}>
+        <dt>Why this topic</dt><dd style={{ marginBottom: 10 }}>{w.reason || "DATA NOT AVAILABLE"}</dd>
+        <dt>How it helps your website</dt><dd>{w.benefit || "It adds a new page that people can find when they search for this subject on Google."}</dd></dl>
+      {isMedical(cur) && <p className="small" style={{ color: "var(--warn)", marginBottom: 0 }}>{cur?.reviewer_name || "The doctor"} will read this post before it goes live.</p>}
+      <div className="btnrow" style={{ marginTop: 18 }}>
+        <button className="ok big" disabled={busy} onClick={() => approve(pick)}>{busy ? "Working…" : "Approve"}</button>
+        <button disabled={busy} aria-expanded={changing} onClick={() => setChanging(!changing)}>Change topic</button>
+        <button disabled={busy} onClick={() => skip(pick)}>Skip</button></div>
+      <Next>If you approve: the post is written, then {isMedical(cur) ? (cur?.reviewer_name || "the doctor") + " reviews it" : "you read it"}, then it is published.</Next>
     </div>}
-    {pick && changing && <div className="card" style={{ maxWidth: 760, marginTop: 14 }}>
+    {pick && changing && <div className="panel" style={{ maxWidth: 780, marginTop: 14 }}>
       <h2>Pick a different topic</h2>
       {others.length === 0 && <p className="muted small">There are no other suggestions right now. You can type your own below.</p>}
-      {others.slice(0, 6).map(o => (<div className="row" key={o.id} style={{ borderBottom: "1px solid var(--line)", paddingBottom: 8 }}>
+      {others.slice(0, 6).map(o => (<div className="row" key={o.id} style={{ borderBottom: "1px solid var(--line)", paddingBottom: 10 }}>
         <div style={{ flex: 1, minWidth: 220 }}><b>{o.title}</b><div className="small muted">{whyParts(o.why).reason || "DATA NOT AVAILABLE"}</div></div>
         <button disabled={busy} onClick={() => act(() => swapTopic(pick, o))}>Use this one</button></div>))}
       <div className="row" style={{ marginBottom: 0 }}>
-        <input style={{ flex: 1, minWidth: 220 }} placeholder="Or type your own topic" value={own} onChange={e => setOwn(e.target.value)} />
+        <input style={{ flex: 1, minWidth: 220 }} aria-label="Your own topic" placeholder="Or type your own topic" value={own} onChange={e => setOwn(e.target.value)} />
         <button disabled={busy || own.trim().length < 5} onClick={() => act(() => ownTopic(pick, own))}>Use my topic</button></div>
+      <Next>The new topic takes the same day. It then waits here for your OK. Nothing is written until you approve it.</Next>
     </div>}
-    {!loading && !sites.length && <p className="muted">No websites yet.</p>}
+    {!loading && !sites.length && <Empty title="No websites yet" text="Ask your web helper to add your website, then come back." />}
   </Shell>);
 }

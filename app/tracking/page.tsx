@@ -5,6 +5,7 @@ import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const DEV = ["desktop", "mobile"] as const;
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
@@ -59,18 +60,18 @@ export default function Tracking() {
     const own = page.trim();
     if (!kw.trim() || !/^https?:\/\//.test(own)) return setMsg("Enter the keyword and the full page URL (https://…).");
     const { error } = await supabase.from("tracked_keywords").insert({ site_id: site, keyword: kw.trim().toLowerCase(), page_url: own, priority: prio });
-    if (error) return setMsg(error.message.includes("duplicate") ? "Already tracked." : error.message);
+    if (error) return setMsg(plainDb(error).startsWith("That already exists") ? "Already tracked." : plainDb(error));
     setKw(""); setPage(""); setMsg("Added. Press “Update rankings now” to pull its history."); load();
   }
   async function toggle(k: any) { await supabase.from("tracked_keywords").update({ active: !k.active }).eq("id", k.id); load(); }
   async function remove(k: any) { if (confirm("Stop tracking “" + k.keyword + "”?")) { await supabase.from("tracked_keywords").delete().eq("id", k.id); if (sel?.id === k.id) setSel(null); load(); } }
   async function toggleSerp(k: any) {
     if (!k.serp && !confirm("Track the Google top 10 for “" + k.keyword + "” with the paid API (DataForSEO)?\n\nEach weekly check for desktop and mobile costs a small amount, and the agent stops at your monthly budget. You can switch it off any time.")) return;
-    const { error } = await supabase.from("tracked_keywords").update({ serp: !k.serp }).eq("id", k.id); if (error) setMsg(error.message); else load();
+    const { error } = await supabase.from("tracked_keywords").update({ serp: !k.serp }).eq("id", k.id); if (error) setMsg(plainDb(error)); else load();
   }
   async function watch(url: string) {
     const { error } = await supabase.from("competitor_watch").insert({ site_id: site, keyword: sel.keyword, own_page_url: sel.page_url, competitor_url: url });
-    setMsg(error ? (error.message.includes("duplicate") ? "Already in Competitor watch." : error.message) : "Added to Competitor watch.");
+    setMsg(error ? (plainDb(error).startsWith("That already exists") ? "Already in Competitor watch." : plainDb(error)) : "Added to Competitor watch.");
   }
   async function runSerp() {
     const { data } = await supabase.auth.getSession();

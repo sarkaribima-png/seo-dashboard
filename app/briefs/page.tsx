@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runContent, supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const TABS = ["draft", "approved", "rejected", "all"];
 const List = ({ title, items }: { title: string; items?: any[] }) => (items && items.length ? <div><b>{title}</b><ul>{items.map((x, i) => <li key={i}>{typeof x === "string" ? x : JSON.stringify(x)}</li>)}</ul></div> : null);
@@ -23,7 +24,7 @@ export default function Briefs() {
   async function decide(id: number, status: string) {
     setBusy(id); const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("content_briefs").update({ status, reviewed_by: u.user?.email, reviewed_at: new Date().toISOString() }).eq("id", id).eq("status", "draft");
-    setBusy(0); if (error) alert(error.message + "\n\nRun schema_v19.sql in Supabase first."); else load();
+    setBusy(0); if (error) alert(plainDb(error)); else load();
   }
   return (<Shell>
     <div className="row"><h1 style={{ margin: 0 }}>Content briefs</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} /></div>

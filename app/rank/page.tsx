@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 export default function Rank() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [jobs, setJobs] = useState<any[]>([]);
@@ -22,7 +23,7 @@ export default function Rank() {
     if (dom && !own.includes(dom)) return setMsg("Your page must be on " + dom);
     if (!urls.length || urls.some(u => !/^https?:\/\//.test(u))) return setMsg("Add at least one competitor page URL (full https://… link).");
     const { error } = await supabase.from("rank_jobs").insert({ site_id: site, keyword: kw.trim(), page_url: own, competitor_urls: urls.slice(0, 3) });
-    if (error) return setMsg(error.message);
+    if (error) return setMsg(plainDb(error));
     setKw(""); setPage(""); setComp(""); setMsg("Added. Press “Run audits now”."); load();
   }
   async function run() {

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Shell from "@/components/Shell";
 import { supabase } from "@/lib/supabase";
+import { plainDb } from "@/lib/plainDb";
 
 const slug = (d: string) => d.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/.*$/, "").split(".")[0].replace(/[^a-z0-9]/g, "").slice(0, 20);
 
@@ -13,7 +14,7 @@ function FtpEdit({ s, reload }: { s: any; reload: () => void }) {
     <input style={{ width: 110 }} value={v.ftp_root} onChange={e => setV({ ...v, ftp_root: e.target.value })} title="web-root folder" />{" "}
     <input style={{ width: 70 }} value={v.blog_path} onChange={e => setV({ ...v, blog_path: e.target.value })} title="blog folder" />{" "}
     <input style={{ width: 170 }} placeholder="template page URL" value={v.template_url} onChange={e => setV({ ...v, template_url: e.target.value })} />{" "}
-    <button onClick={async () => { const { error } = await supabase.from("sites").update({ ...v, template_url: v.template_url.trim() || null }).eq("id", s.id); if (error) alert(error.message); else { reload(); alert("Saved"); } }}>Save FTP</button></div>);
+    <button onClick={async () => { const { error } = await supabase.from("sites").update({ ...v, template_url: v.template_url.trim() || null }).eq("id", s.id); if (error) alert(plainDb(error)); else { reload(); alert("Saved"); } }}>Save FTP</button></div>);
 }
 
 export default function Sites() {
@@ -34,12 +35,12 @@ export default function Sites() {
     if (niche === "medical") row.banned_terms = ["best plastic surgeon", "best doctor", "guaranteed results", "100% safe", "painless", "no risk", "permanent results"];
     if (reviewer.trim()) { row.reviewer_required = true; row.reviewer_name = reviewer.trim(); }
     const { error } = await supabase.from("sites").insert(row);
-    if (error) return setMsg(error.message);
+    if (error) return setMsg(plainDb(error));
     setDone({ id, d, type, prefix, gsc: row.gsc_property }); setDomain(""); setGsc(""); setMsg(""); load();
   }
   async function setActive(s: any, active: boolean) {
     if (!active && !confirm("Switch off " + s.domain + "? The agent stops working on it. Nothing is deleted.")) return;
-    const { error } = await supabase.from("sites").update({ active }).eq("id", s.id); if (error) alert(error.message); else load();
+    const { error } = await supabase.from("sites").update({ active }).eq("id", s.id); if (error) alert(plainDb(error)); else load();
   }
 
   return (<Shell>
@@ -52,8 +53,8 @@ export default function Sites() {
         <td className="small"><b>{s.domain}</b><div className="muted">id: {s.id}</div></td><td className="small">{s.type === "static" ? "HTML" : "WordPress"}</td><td className="small">{s.gsc_property || "–"}</td>
         <td className="small">{s.active === false ? "off" : s.mode}</td>
         <td className="small">{s.type === "static" ? <FtpEdit s={s} reload={load} /> : null}
-        {<><select value={s.posts_per_day ?? 1} onChange={async e => { const { error } = await supabase.from("sites").update({ posts_per_day: +e.target.value }).eq("id", s.id); if (error) alert(error.message); else load(); }}>{[0, 1, 2, 3].map(n => <option key={n} value={n}>{n}/day</option>)}</select>
-          <label style={{ marginLeft: 6 }}><input type="checkbox" checked={!!s.autopilot} onChange={async e => { const { error } = await supabase.from("sites").update({ autopilot: e.target.checked }).eq("id", s.id); if (error) alert(error.message); else load(); }} /> autopilot</label></>}</td>
+        {<><select value={s.posts_per_day ?? 1} onChange={async e => { const { error } = await supabase.from("sites").update({ posts_per_day: +e.target.value }).eq("id", s.id); if (error) alert(plainDb(error)); else load(); }}>{[0, 1, 2, 3].map(n => <option key={n} value={n}>{n}/day</option>)}</select>
+          <label style={{ marginLeft: 6 }}><input type="checkbox" checked={!!s.autopilot} onChange={async e => { const { error } = await supabase.from("sites").update({ autopilot: e.target.checked }).eq("id", s.id); if (error) alert(plainDb(error)); else load(); }} /> autopilot</label></>}</td>
         <td>{s.active === false ? <button onClick={() => setActive(s, true)}>Switch on</button> : <button onClick={() => setActive(s, false)}>Switch off</button>}</td></tr>))}
       {!list.length && <tr><td colSpan={6} className="muted">No sites.</td></tr>}</tbody></table></div>
   </Shell>);

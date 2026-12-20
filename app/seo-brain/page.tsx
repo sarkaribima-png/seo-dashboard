@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import BrainItems from "@/components/BrainItems";
 import { supabase } from "@/lib/supabase";
+import { plainDb } from "@/lib/plainDb";
 
 const KINDS = ["update", "case_study", "note", "link"];
 const APPLIES = ["all", "general", "medical", "finance", "legal", "ecommerce", "local_service"];
@@ -16,7 +17,7 @@ export default function SeoBrain() {
   async function add(e: React.FormEvent) {
     e.preventDefault(); if (!title.trim() || !rule.trim()) return;
     const { error } = await supabase.from("seo_rules").insert({ title: title.trim(), rule: rule.trim(), applies_to: applies, status: "proposed" });
-    if (error) alert(error.message); else { setTitle(""); setRule(""); load(); }
+    if (error) alert(plainDb(error)); else { setTitle(""); setRule(""); load(); }
   }
   async function set(id: number, status: string) { await supabase.from("seo_rules").update({ status, decided_at: new Date().toISOString() }).eq("id", id); load(); }
 

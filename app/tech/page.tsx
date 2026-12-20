@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const SEV: Record<string, number> = { Critical: 0, High: 1, Medium: 2, Low: 3 };
 const EFF: Record<string, number> = { Low: 0, Medium: 1, High: 2 };
@@ -15,7 +16,7 @@ type Group = { issue: string; severity: string; why: string; fix: string; effort
 export default function Tech() {
   const [sites, setSites] = useState<any[]>([]); const [site, setSite] = useState(""); const [rows, setRows] = useState<any[]>([]);
   const [sev, setSev] = useState("all"); const [msg, setMsg] = useState(""); const [open, setOpen] = useState<string>("");
-  const load = (s: string) => supabase.from("tech_issues").select("*").eq("site_id", s).eq("status", "open").limit(5000).then(({ data, error }) => { if (error) setMsg("Could not load: " + error.message + " (has schema_v17.sql been run?)"); setRows(data || []); });
+  const load = (s: string) => supabase.from("tech_issues").select("*").eq("site_id", s).eq("status", "open").limit(5000).then(({ data, error }) => { if (error) setMsg("Could not load: " + plainDb(error)); setRows(data || []); });
   useEffect(() => { supabase.from("sites").select("id,domain").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); }); }, []);
   useEffect(() => { if (site) load(site); }, [site]);
 
@@ -36,7 +37,7 @@ export default function Tech() {
 
   async function triage(issue: string, status: "fixed" | "ignored") {
     const { error } = await supabase.from("tech_issues").update({ status }).eq("site_id", site).eq("issue", issue).eq("status", "open");
-    setMsg(error ? "Could not update: " + error.message : `Marked "${issue}" as ${status}.`); load(site);
+    setMsg(error ? "Could not update: " + plainDb(error) : `Marked "${issue}" as ${status}.`); load(site);
   }
 
   return (<Shell>

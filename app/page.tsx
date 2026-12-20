@@ -6,6 +6,8 @@ import { Area, AreaChart, ResponsiveContainer } from "recharts";
 import Shell from "@/components/Shell";
 import { runAgent, supabase } from "@/lib/supabase";
 import { setCurrentSite } from "@/lib/currentSite";
+import { Empty, Next, Notice, Skeleton, plainRun, useConfirm } from "@/components/ui";
+import { plainDb } from "@/lib/plainDb";
 
 const DAY = 864e5;
 const d10 = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -31,7 +33,7 @@ function Spark({ data, color }: { data: { v: number }[]; color: string }) {
 
 export default function Projects() {
   const router = useRouter();
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("all") !== "1") router.replace("/today"); }, [router]); // Home = Today's post; Projects stays at /?all=1
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("all") !== "1") router.replace("/home"); }, [router]); // Home = "next best action"; Projects stays at /?all=1
   const [sites, setSites] = useState<any[]>([]); const [gsc, setGsc] = useState<any[]>([]); const [kws, setKws] = useState<any[]>([]); const [rk, setRk] = useState<any[]>([]);
   const [audits, setAudits] = useState<any[]>([]); const [props, setProps] = useState<any[]>([]); const [posts, setPosts] = useState<any[]>([]);
   const [dev, setDev] = useState<"desktop" | "mobile">("desktop"); const [msg, setMsg] = useState(""); const [loading, setLoading] = useState(true);
@@ -79,43 +81,53 @@ export default function Projects() {
       published: po.filter(p => p.status === "published").length, drafts: po.filter(p => p.status === "draft").length };
   }), [sites, gsc, kws, rk, audits, props, posts, dev]);
 
+  const [confirm, dialog] = useConfirm(); const [msgKind, setMsgKind] = useState<"info" | "ok" | "bad">("info");
   async function setMode(site: any, mode: string) {
-    if (mode === "live" && !confirm("Live mode: approved AND new title/meta proposals will be applied to the site (1 page/day). Continue?")) return;
+    if (mode === "live" && !(await confirm({ title: "Let the agent change your site?", yes: "Yes, turn it on", body: <>With this on, approved fixes and new page titles and descriptions are put on <b>{site.domain}</b>, one page a day. You can switch back at any time.</> }))) return;
     const { error } = await supabase.from("sites").update({ mode }).eq("id", site.id);
-    if (error) alert(error.message); else setSites(sites.map(s => (s.id === site.id ? { ...s, mode } : s)));
+    if (error) { setMsgKind("bad"); setMsg("The setting could not be saved. Nothing was changed. Please try again in a minute."); }
+    else { setSites(sites.map(s => (s.id === site.id ? { ...s, mode } : s))); setMsgKind("ok"); setMsg(mode === "live" ? "Saved. Approved fixes will now go onto the site." : mode === "paused" ? "Saved. The agent will not touch this site until you turn it back on." : "Saved. The agent will only prepare changes. Nothing goes on the site."); }
   }
-  async function run(cmd: string, id?: string) { setMsg("Starting…"); const r = await runAgent(cmd, undefined, id); setMsg(r.message); }
+  async function run(cmd: string, id?: string) { setMsgKind("info"); setMsg("Starting…"); const r = await runAgent(cmd, undefined, id); setMsgKind(r.ok ? "ok" : "bad"); setMsg(r.ok ? "Started. The checks take a few minutes. Refresh this page later to see new numbers." : plainRun(r.message)); }
   const f1 = (x: number | null) => (x == null ? "–" : x.toFixed(1));
   const hcol = (h: number | null) => (h == null ? "var(--mut)" : h >= 90 ? "var(--ok)" : h >= 70 ? "var(--warn)" : "var(--bad)");
+  const MODE: Record<string, string> = { "dry-run": "Preview only (nothing changes on the site)", live: "On (approved changes go on the site)", paused: "Paused" };
 
   return (<Shell>
-    <div className="row"><h1 style={{ margin: 0 }}>Projects</h1><span className="muted small">last 28 days</span><span className="sp" />
-      <select value={dev} onChange={e => setDev(e.target.value as any)}><option value="desktop">Position: Desktop</option><option value="mobile">Position: Mobile</option></select>
-      <button onClick={() => run("daily")}>Run all sites now</button><Link href="/sites"><button className="ok">+ Add site</button></Link></div>
-    {msg && <p className="muted small">{msg}</p>}
-    {loading && <p className="muted">Loading…</p>}
-    {cards.map(c => (<div key={c.site.id} className="card" style={{ marginBottom: 14 }}>
-      <div className="row" style={{ marginBottom: 10 }}>
-        <div style={{ width: 34, height: 34, borderRadius: 8, background: "var(--acc)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700 }}>{c.site.domain[0].toUpperCase()}</div>
-        <div><b style={{ cursor: "pointer" }} onClick={() => setCurrentSite(c.site.id, c.site.domain)}>{c.site.domain}</b> <span className="badge">{c.site.type === "static" ? "HTML" : "WordPress"}</span><div className="muted small">{c.site.gsc_property}</div></div><span className="sp" />
-        <select value={c.site.mode} onChange={e => setMode(c.site, e.target.value)}><option value="dry-run">dry-run</option><option value="live">live</option><option value="paused">paused</option></select>
-        <button onClick={() => { setCurrentSite(c.site.id, c.site.domain); run("daily", c.site.id); }}>Run now</button><Link href={`/site?site=${c.site.id}`}><button>Details</button></Link><Link href="/today" onClick={() => setCurrentSite(c.site.id, c.site.domain)}><button className="primary">Open project</button></Link></div>
-      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 18 }}>
-        <div><div className="muted small">Health score</div>
+    {dialog}
+    <div className="pagehead"><h1>Your websites</h1><span className="muted small">Last 28 days</span><span className="sp" />
+      <select value={dev} onChange={e => setDev(e.target.value as any)} aria-label="Device for position"><option value="desktop">Position on computers</option><option value="mobile">Position on phones</option></select>
+      <button onClick={() => run("daily")}>Check all sites now</button><Link href="/sites"><button className="ok">Add a website</button></Link></div>
+    <p className="lede">Pick a website to work on. Everything else in the dashboard then shows that website.</p>
+    {msg && <Notice kind={msgKind}>{msg}</Notice>}
+    {loading && <Skeleton rows={2} h={220} />}
+    {cards.map(c => (<div key={c.site.id} className="panel" style={{ marginBottom: 14 }}>
+      <div className="row" style={{ marginBottom: 12 }}>
+        <div aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 10, background: "var(--acc)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontFamily: "var(--serif)", fontSize: 20 }}>{c.site.domain[0].toUpperCase()}</div>
+        <div style={{ flex: 1, minWidth: 180 }}><b style={{ fontSize: 18, wordBreak: "break-all" }}>{c.site.domain}</b> <span className="badge">{c.site.type === "static" ? "HTML site" : "WordPress"}</span><div className="muted small">{c.site.gsc_property}</div></div>
+        <div className="btnrow">
+          <Link href="/today" onClick={() => setCurrentSite(c.site.id, c.site.domain)}><button className="primary">Work on this website</button></Link>
+          <button onClick={() => { setCurrentSite(c.site.id, c.site.domain); run("daily", c.site.id); }}>Check now</button>
+          <Link href={`/site?site=${c.site.id}`}><button>Details</button></Link></div></div>
+      <label className="small" style={{ display: "grid", gap: 4, maxWidth: 420, marginBottom: 14 }}>Should the agent change this site?
+        <select value={c.site.mode} onChange={e => setMode(c.site, e.target.value)}>{Object.keys(MODE).map(m => <option key={m} value={m}>{MODE[m]}</option>)}{!MODE[c.site.mode] && <option value={c.site.mode}>{c.site.mode}</option>}</select></label>
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(200px,1fr))", gap: 20 }}>
+        <div><div className="muted small">Site health</div>
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4 }}>
-            <div style={{ width: 54, height: 54, borderRadius: "50%", border: `4px solid ${hcol(c.health)}`, display: "grid", placeItems: "center", fontWeight: 700, fontSize: 18 }}>{c.health ?? "–"}</div>
-            <div className="small muted">{c.pages ? <>{c.pages} pages audited<br />{c.noAlt} no alt · {c.badH1} H1 issue{c.risky ? <> · {c.risky} risky claim</> : null}</> : <a href="#" onClick={e => { e.preventDefault(); run("audit-all", c.site.id); }}>Run site audit</a>}</div></div></div>
-        <div><div className="muted small">Clicks</div><div style={{ fontSize: 24, fontWeight: 700 }}>{c.clicks.toLocaleString()}<Delta v={pct(c.clicks, c.clicksP)} /></div><Spark data={c.cs} color="#1f6feb" /></div>
-        <div><div className="muted small">Impressions</div><div style={{ fontSize: 24, fontWeight: 700 }}>{c.impr.toLocaleString()}<Delta v={pct(c.impr, c.imprP)} /></div><Spark data={c.is} color="#8957e5" /></div>
-        <div><div className="muted small">Avg position · {dev}</div><div style={{ fontSize: 24, fontWeight: 700 }}>{f1(c.pos)}<Delta v={c.pos && c.posPrev ? pct(c.pos, c.posPrev) : null} inv /></div>
-          <div className="small muted" style={{ marginTop: 6 }}>lower is better<br />clicks and impressions come from Search Console</div></div>
-        <div><div className="muted small">Tracked keywords <b style={{ color: "var(--ink)" }}>{c.tracked}</b>{c.ntracked > c.tracked ? ` of ${c.ntracked}` : ""}</div>
+            <div style={{ width: 56, height: 56, borderRadius: "50%", border: `4px solid ${hcol(c.health)}`, display: "grid", placeItems: "center", fontWeight: 700, fontSize: 18 }}>{c.health ?? "–"}</div>
+            <div className="small muted">{c.pages ? <>{c.pages} pages checked<br />{c.noAlt} missing picture text<br />{c.badH1} heading {c.badH1 === 1 ? "problem" : "problems"}{c.risky ? <><br />{c.risky} risky {c.risky === 1 ? "claim" : "claims"}</> : null}</> : <a href="#" onClick={e => { e.preventDefault(); run("audit-all", c.site.id); }}>Check this site now</a>}</div></div></div>
+        <div><div className="muted small">Visits from Google</div><div style={{ fontSize: 26, fontWeight: 700 }}>{c.clicks.toLocaleString()}<Delta v={pct(c.clicks, c.clicksP)} /></div><Spark data={c.cs} color="#1f6feb" /></div>
+        <div><div className="muted small">Times shown on Google</div><div style={{ fontSize: 26, fontWeight: 700 }}>{c.impr.toLocaleString()}<Delta v={pct(c.impr, c.imprP)} /></div><Spark data={c.is} color="#8957e5" /></div>
+        <div><div className="muted small">Average position on Google</div><div style={{ fontSize: 26, fontWeight: 700 }}>{f1(c.pos)}<Delta v={c.pos && c.posPrev ? pct(c.pos, c.posPrev) : null} inv /></div>
+          <div className="small muted" style={{ marginTop: 6 }}>A lower number is better.<br />From Google Search Console.</div></div>
+        <div><div className="muted small">Search words we follow: <b style={{ color: "var(--ink)" }}>{c.tracked}</b>{c.ntracked > c.tracked ? ` of ${c.ntracked}` : ""}</div>
           <table style={{ marginTop: 4 }}><tbody>{BUCKETS.map((b, i) => { const d = c.counts[i] - c.before[i]; return (<tr key={b}><td className="small" style={{ padding: "2px 6px" }}>{b}</td><td className="small" style={{ padding: "2px 6px", fontWeight: 700 }}>{c.counts[i]}</td>
-            <td className="small" style={{ padding: "2px 6px", color: d === 0 ? "var(--mut)" : (i < 2 ? d > 0 : d < 0) ? "var(--ok)" : "var(--bad)" }}>{d === 0 ? "=" : (d > 0 ? "▲ " : "▼ ") + Math.abs(d)}</td></tr>); })}</tbody></table>
-          {!c.ntracked && <Link href="/tracking" className="small">Add keywords →</Link>}</div>
-        <div><div className="muted small">Agent work</div>
-          <div className="small" style={{ marginTop: 4 }}><Link href="/proposals"><b>{c.pending}</b> waiting for approval</Link><br />{c.approved} approved · {c.applied} applied · {c.failed} failed<br />{c.published} posts published{c.drafts ? ` · ${c.drafts} drafts` : ""}</div></div>
-      </div></div>))}
-    {!loading && !sites.length && <p className="muted">No sites yet. <Link href="/sites">Add your first site</Link>.</p>}
+            <td className="small" style={{ padding: "2px 6px", color: d === 0 ? "var(--mut)" : (i < 2 ? d > 0 : d < 0) ? "var(--ok)" : "var(--bad)" }}>{d === 0 ? "no change" : (d > 0 ? "▲ " : "▼ ") + Math.abs(d)}</td></tr>); })}</tbody></table>
+          {!c.ntracked && <Link href="/tracking" className="small">Add search words</Link>}</div>
+        <div><div className="muted small">Posts</div>
+          <div className="small" style={{ marginTop: 4 }}>{c.published} live on your site{c.drafts ? <><br />{c.drafts} written, waiting to be read</> : null}<br /><br /><Link href="/proposals"><b>{c.pending}</b> site {c.pending === 1 ? "fix" : "fixes"} waiting for your OK</Link><br /><span className="muted">{c.applied} done · {c.failed} did not finish</span></div></div>
+      </div>
+      <Next>"Work on this website" opens today's post for it. Your choice is remembered on every page.</Next></div>))}
+    {!loading && !sites.length && <Empty title="No websites yet" text="Add your first website to get started."><Link href="/sites"><button className="pri">Add a website</button></Link></Empty>}
   </Shell>);
 }

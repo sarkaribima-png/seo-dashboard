@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Shell from "@/components/Shell";
 import { supabase } from "@/lib/supabase";
+import { plainDb } from "@/lib/plainDb";
 
 const IMP: Record<string, string> = { high: "var(--bad)", med: "var(--warn)", low: "var(--mut)" };
 const Pill = ({ t, c }: { t: string; c?: string }) => <span className="badge" style={{ color: c || "var(--mut)" }}>{t}</span>;
@@ -17,7 +18,7 @@ export default function Plan() {
       const s = await supabase.from("sites").select("id,domain,mode,active").order("id");
       setSites((s.data || []).filter((x: any) => x.active !== false));
       const p = await supabase.from("weekly_plans").select("*").order("week", { ascending: false }).limit(400);
-      if (p.error) setErr(p.error.message.includes("weekly_plans") ? "Table weekly_plans not found. Run schema_v21.sql in Supabase, then run the 'seo-orchestrator' workflow once." : p.error.message);
+      if (p.error) setErr(plainDb(p.error));
       setRows(p.data || []); setLoading(false);
     })();
   }, []);

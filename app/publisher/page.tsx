@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const istDay = (d = new Date()) => new Date(d.getTime() + 330 * 60000).toISOString().slice(0, 10);   // UTC+5:30 calendar day
 const path = (u: string) => u.replace(/^https?:\/\/[^/]+/, "") || "/";
@@ -16,7 +17,7 @@ export default function Publisher() {
   const today = istDay();
   useEffect(() => {
     supabase.from("sites").select("id,domain,posts_per_day,profile,reviewer_required,publish_window_start,publish_window_end,mode").order("id").then(({ data }) => { setSites(data || []); if (data?.length) setSite(pickSite(data)); });
-    supabase.from("publish_log").select("site_id,cap_day").eq("cap_day", today).then(({ data, error }) => { if (error) setMsg("Could not load: " + error.message + " (has schema_v25.sql been run?)"); setQuota(data || []); });
+    supabase.from("publish_log").select("site_id,cap_day").eq("cap_day", today).then(({ data, error }) => { if (error) setMsg("Could not load: " + plainDb(error)); setQuota(data || []); });
   }, []);
   const load = (s: string) => {
     supabase.from("publish_log").select("*").eq("site_id", s).order("published_at", { ascending: false }).limit(60).then(({ data }) => setLog(data || []));
@@ -26,7 +27,7 @@ export default function Publisher() {
   useEffect(() => { if (site) load(site); }, [site]);
   async function done(id: number, status: "done" | "ignored") {
     const { error } = await supabase.from("publisher_tasks").update({ status }).eq("id", id).eq("status", "open");
-    setMsg(error ? "Could not update: " + error.message : "Task marked " + status + "."); load(site);
+    setMsg(error ? "Could not update: " + plainDb(error) : "Task marked " + status + "."); load(site);
   }
   const cur = sites.find(s => s.id === site);
   const approved = queue.filter(q => q.status === "approved");

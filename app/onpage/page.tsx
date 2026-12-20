@@ -5,6 +5,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runContent, supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const LIMITS = [10, 20, 40, 60];
 export default function OnPage() {
@@ -17,7 +18,7 @@ export default function OnPage() {
     const [p, f, a] = await Promise.all([
       supabase.from("proposals").select("kind").eq("site_id", site).eq("status", "pending").eq("source", "onpage").limit(1000),
       supabase.from("onpage_findings").select("*").eq("site_id", site).eq("status", "open").order("created_at", { ascending: false }).limit(300),
-      supabase.from("page_audits_latest").select("id", { count: "exact", head: true }).eq("site_id", site)]);
+      supabase.from("page_audits_latest").select("id", { count: "exact" }).eq("site_id", site).limit(1)]);
     const c: Record<string, number> = {}; (p.data || []).forEach((x: any) => { c[x.kind] = (c[x.kind] || 0) + 1; });
     setPending(c); setFinds(f.data || []); setPages(a.count || 0);
   }, [site]);
@@ -25,7 +26,7 @@ export default function OnPage() {
   async function start() { setBusy(true); setMsg("Starting…"); const r = await runContent("onpage", site, { limit }); setMsg(r.message); setBusy(false); }
   async function mark(id: number, status: string) {
     const { error } = await supabase.from("onpage_findings").update({ status, decided_at: new Date().toISOString() }).eq("id", id).eq("status", "open");
-    if (error) alert(error.message + "\n\nRun schema_v19.sql in Supabase first."); else load();
+    if (error) alert(plainDb(error)); else load();
   }
   return (<Shell>
     <div className="row"><h1 style={{ margin: 0 }}>Old pages</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} /></div>

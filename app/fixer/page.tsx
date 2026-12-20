@@ -5,6 +5,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { runContent, supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 const TABS = ["proposed", "approved", "applied", "verified", "failed", "rolled_back", "rejected", "manual", "all"];
 const path = (u: string) => u.replace(/^https?:\/\/[^/]+/, "") || "/";
@@ -33,7 +34,7 @@ export default function Fixer() {
   const load = useCallback(async () => {
     if (!site) return;
     const { data, error } = await supabase.from("tech_fixes").select("*").eq("site_id", site).order("created_at", { ascending: false }).limit(500);
-    if (error) setMsg("Could not load: " + error.message + " (has schema_v23.sql been run?)");
+    if (error) setMsg("Could not load: " + plainDb(error));
     setRows(data || []);
   }, [site]);
   useEffect(() => { load(); }, [load]);
@@ -50,13 +51,13 @@ export default function Fixer() {
     setBusy(r.id); const { data: u } = await supabase.auth.getUser();
     const { error } = await supabase.from("proposals").update({ status, decided_at: new Date().toISOString(), decided_by: u.user?.email }).eq("id", r.proposal_id).eq("status", "pending");
     if (!error) await supabase.from("tech_fixes").update({ status }).eq("id", r.id).eq("status", "proposed");
-    setBusy(0); if (error) alert(error.message); else load();
+    setBusy(0); if (error) alert(plainDb(error)); else load();
   }
   async function rollback(r: any) {
     if (!r.proposal_id || !confirm("Undo this fix on the site? The agent does it on its next run (or press Run now).")) return;
     setBusy(r.id);
     const { error } = await supabase.from("proposals").update({ status: "rollback_requested" }).eq("id", r.proposal_id).eq("status", "applied");
-    setBusy(0); if (error) alert(error.message); else { setMsg("Rollback requested. It happens on the next agent run."); load(); }
+    setBusy(0); if (error) alert(plainDb(error)); else { setMsg("Rollback requested. It happens on the next agent run."); load(); }
   }
   async function approveSafe() {
     const todo = list.filter(r => r.status === "proposed" && !r.manual && r.risk === "SAFE" && r.proposal_id && !gated(r));

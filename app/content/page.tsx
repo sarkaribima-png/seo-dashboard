@@ -21,8 +21,8 @@ export default function Content() {
     if (!site) return;
     const [i, p, k] = await Promise.all([
       supabase.from("content_ideas").select("*").eq("site_id", site).order("created_at", { ascending: false }).limit(300),
-      supabase.from("competitor_pages").select("id", { count: "exact", head: true }).eq("site_id", site),
-      supabase.from("competitor_keywords").select("id", { count: "exact", head: true }).eq("site_id", site)]);
+      supabase.from("competitor_pages").select("id", { count: "exact" }).eq("site_id", site).limit(1),
+      supabase.from("competitor_keywords").select("id", { count: "exact" }).eq("site_id", site).limit(1)]);
     setIdeas(i.data || []); setCounts({ pages: p.count || 0, kws: k.count || 0 });
   }, [site]);
   useEffect(() => { load(); }, [load]);

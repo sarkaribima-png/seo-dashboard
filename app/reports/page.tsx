@@ -4,6 +4,7 @@ import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
 import { supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
+import { plainDb } from "@/lib/plainDb";
 
 type Row = { id: number; site_id: string; period: string; period_start: string; period_end: string; json: any; markdown: string; created_at: string };
 
@@ -42,7 +43,7 @@ export default function Reports() {
   const load = useCallback(async () => {
     if (!site) return; setLoading(true);
     const { data, error } = await supabase.from("reports").select("*").eq("site_id", site).order("period_start", { ascending: false }).limit(60);
-    if (error) setMsg(error.message.includes("reports") ? "Reports table not found. Run schema_v20.sql in Supabase once." : error.message); else setMsg("");
+    if (error) setMsg(plainDb(error)); else setMsg("");
     const list = (data || []) as Row[]; setRows(list); setSel(list[0] || null); setLoading(false);
   }, [site]);
   useEffect(() => { load(); }, [load]);
