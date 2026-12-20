@@ -100,8 +100,25 @@ export function parseNumber(v: any, euro = false): [number | null, string | null
 const truthy = (v: any) => ["true", "yes", "y", "1", "t"].includes(String(v ?? "").trim().toLowerCase());
 
 // ---------------------------------------------------------------- reading files
+// Repairs a UTF-16 export that was opened in a spreadsheet and re-saved as CSV (BOM -> U+FFFD bytes, line cut into quoted cells at every comma byte, NULs kept).
+function unmangle(b: Buffer): string | null {
+  if (b[0] !== 0x22 || b.subarray(0, 400).indexOf(0) < 0) return null;
+  const rows = parseDelimited(b.toString("latin1"), ",");
+  const out: string[] = [];
+  rows.forEach((row, i) => {
+    if (!row.length) return;
+    let raw = Buffer.from(row.join(","), "latin1");
+    if (i > 0 && raw[0] === 0) raw = raw.subarray(1);
+    while (raw.length >= 3 && raw[0] === 0xef && raw[1] === 0xbf && raw[2] === 0xbd) raw = raw.subarray(3);
+    if (raw.length % 2) raw = raw.subarray(0, raw.length - 1);
+    out.push(raw.toString("utf16le"));
+  });
+  return out.length ? out.join("\n") : null;
+}
 function decode(d: Uint8Array): string {
   const b = Buffer.from(d.buffer, d.byteOffset, d.byteLength);
+  const fixed = unmangle(b);
+  if (fixed !== null) return fixed;
   if (b[0] === 0xff && b[1] === 0xfe) return b.subarray(2).toString("utf16le");
   if (b[0] === 0xfe && b[1] === 0xff) { const sw = Buffer.from(b.subarray(2)); sw.swap16(); return sw.toString("utf16le"); }
   if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return b.subarray(3).toString("utf8");
@@ -344,6 +361,8 @@ export function parseFile(data: Uint8Array, filename = "", kindIn?: string | nul
   if (seen.length < 1) throw new IngestError("We could not find a header row (column names) near the top of this file. We saw: nothing. Export the report with its column names included.");
   const auto = detectKind(heads);
   if (kind === null) {
+    const hh = heads.map(h => normHeader(h)).join(" ");
+    if (!auto && hh.includes("date") && hh.includes("organic positions") && !hh.includes("url")) throw new IngestError("This is a 'positions history' report (counts of keywords over time). It has no pages or keywords, so it cannot be used for a content plan. In Semrush export 'Organic Research → Positions' (keywords) or 'Pages' (top pages) instead.");
     if (!auto) throw new IngestError("We could not tell if this is a top-pages or a top-keywords file. We saw: " + seen.join(", ") + ". Choose the type yourself, or include a 'Keyword' or 'URL' column.");
     kind = auto;
   } else if (auto && auto !== kind) {
