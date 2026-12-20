@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Shell from "@/components/Shell";
+import CreatePlanButton from "@/components/CreatePlanButton";
 import SiteSelect from "@/components/SiteSelect";
 import ReviewBanner from "@/components/ReviewBanner";
 import StatusChip from "@/components/StatusChip";
@@ -37,7 +38,7 @@ export default function Plan() {
   const waiting = shown.filter(r => r.status === "suggested").length;
 
   return (<Shell>
-    <div className="row"><h1 style={{ margin: 0 }}>Content plan</h1><span className="sp" />{sites.length > 1 && <SiteSelect sites={sites} value={site} onChange={setSite} />}</div>
+    <div className="row"><h1 style={{ margin: 0 }}>Content plan</h1><span className="sp" /><CreatePlanButton site={site} label="Update my plan" />{sites.length > 1 && <SiteSelect sites={sites} value={site} onChange={setSite} />}</div>
     <ReviewBanner site={cur} />
     <div className="row tabs">
       <button className={view === "week" ? "on" : ""} onClick={() => { setView("week"); setOff(0); }}>This week</button>
