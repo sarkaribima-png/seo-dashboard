@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Shell from "@/components/Shell";
+import CreatePlanButton from "@/components/CreatePlanButton";
 import SiteSelect from "@/components/SiteSelect";
 import ReviewBanner from "@/components/ReviewBanner";
 import StatusChip from "@/components/StatusChip";
@@ -46,6 +47,7 @@ export default function Today() {
     {loading && <p className="muted">Loading…</p>}
     {!loading && !err && !pick && <div className="card"><h2>Nothing to decide today</h2>
       <p className="muted small" style={{ margin: 0 }}>{lastDone ? "Today's topic is already handled." : "There are no new topic suggestions waiting for you."} <Link href="/plan">See the full plan</Link></p>
+      {!lastDone && <p style={{ marginBottom: 0 }}>Upload your competitor files, then <CreatePlanButton site={site} /></p>}
       {lastDone && <p style={{ marginBottom: 0 }}><b>{lastDone.title}</b> <StatusChip status={lastDone.status} /></p>}</div>}
     {pick && <div className="card" style={{ maxWidth: 760 }}>
       <div className="row" style={{ marginBottom: 4 }}><span className="muted small">{itemDay(pick) === today ? "For today" : `Coming up, ${niceDate(itemDay(pick))}`}</span><span className="sp" /><StatusChip status={pick.status} /></div>
