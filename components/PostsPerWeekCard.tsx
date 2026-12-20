@@ -27,13 +27,13 @@ export default function PostsPerWeekCard({ siteId }: { siteId: string }) {
     setSaved(n); setMsg(`Saved. Your plan will suggest up to ${n} ${n === 1 ? "post" : "posts"} each week.`);
   }
 
-  return (<div className="card" style={{ maxWidth: 560 }}>
+  return (<div className="panel" style={{ maxWidth: 560 }}>
     <h2>How many posts each week?</h2>
     <p className="muted small">This is the most posts your plan will suggest in one week. Fewer posts means less to read and approve. You can change this at any time.</p>
     <div className="row">
-      <input type="number" min={1} max={14} value={val} onChange={e => setVal(+e.target.value)} style={{ width: 90 }} aria-label="Posts per week" />
+      <input type="number" inputMode="numeric" min={1} max={14} value={val} onChange={e => setVal(+e.target.value)} style={{ width: 90 }} aria-label="Posts per week" />
       <span>posts per week</span><span className="sp" />
       <button className="pri" onClick={save} disabled={busy || !siteId || val === saved}>{busy ? "Saving…" : "Save"}</button></div>
-    {msg && <p className={`small ${bad ? "down" : "up"}`} style={{ margin: 0 }}>{msg}</p>}
+    {msg && <p className={`small ${bad ? "down" : "up"}`} role="status" style={{ margin: 0 }}>{msg}</p>}
   </div>);
 }

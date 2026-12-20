@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { plainDb } from "@/lib/plainDb";
 
 const area: React.CSSProperties = { font: "inherit", color: "inherit", background: "var(--card)", border: "1px solid var(--line)", borderRadius: 8, padding: "8px 12px", width: "100%", minHeight: 90 };
 
@@ -23,11 +24,11 @@ export default function BrainItems({ siteId, kinds }: { siteId: string | null; k
     if (file) {
       const p = `${siteId || "global"}/${Date.now()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
       const up = await supabase.storage.from("brain").upload(p, file);
-      if (up.error) { alert(up.error.message); setBusy(false); return; }
+      if (up.error) { alert(plainDb(up.error)); setBusy(false); return; }
       file_path = p;
     }
     const { error } = await supabase.from("brain_items").insert({ site_id: siteId, kind, title: title.trim(), body, source_url: url || null, file_path });
-    setBusy(false); if (error) { alert(error.message); return; }
+    setBusy(false); if (error) { alert(plainDb(error)); return; }
     setTitle(""); setBody(""); setUrl(""); setFile(null); load();
   }
   async function remove(id: number) {
