@@ -15,10 +15,10 @@ export default function Login() {
   async function go(e: React.FormEvent) {
     e.preventDefault(); setBusy(true); setErr("");
     const { error } = await supabase.auth.signInWithPassword({ email, password: pw });
-    setBusy(false); if (error) setErr(plainLogin(error.message)); else router.replace("/");
+    setBusy(false); if (error) setErr(plainLogin(error.message)); else router.replace("/home");
   }
   return (<div className="login"><form className="panel stack" onSubmit={go}>
-    <div><h1 style={{ marginBottom: 4 }}>SEO Agent</h1><p className="muted small" style={{ margin: 0 }}>Sign in to see today's post, your content plan and anything waiting for you.</p></div>
+    <div><h1 style={{ marginBottom: 4 }}>SEO Agent</h1><p className="muted small" style={{ margin: 0 }}>Sign in to pick topics, read finished posts and approve them.</p></div>
     {!configured && <Notice kind="bad">This page is not connected to your data yet. Please ask your web helper to finish the setup.</Notice>}
     <label className="small" style={{ display: "grid", gap: 4 }}>Email<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>
     <label className="small" style={{ display: "grid", gap: 4 }}>Password<input type="password" autoComplete="current-password" value={pw} onChange={e => setPw(e.target.value)} required /></label>

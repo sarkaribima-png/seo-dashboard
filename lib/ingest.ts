@@ -4,6 +4,7 @@
 import { inflateRawSync } from "zlib";
 
 export const MAX_BYTES = 25 * 1024 * 1024, MAX_ROWS = 50000, MAX_UNPACKED = 120 * 1024 * 1024, HEADER_SCAN = 25, FUZZY_MIN = 0.8;
+export const MARKET = ["India", "IN"];   // the country the sites sell in (name, code). Rows a file marks as another country are left out.
 export type Kind = "pages" | "keywords";
 export type Row = Record<string, any>;
 export class IngestError extends Error {}
@@ -17,18 +18,21 @@ const ALIASES: Record<Kind, Record<string, string[]>> = {
     top_kw_volume: ["current top keyword volume", "top keyword volume", "top keyword search volume"],
     top_kw_position: ["current top keyword position", "top keyword position"],
     page_type: ["page type", "type"],
+    country: ["current top keyword country", "top keyword country"],
   },
   keywords: {
     keyword: ["keyword", "query", "queries", "top queries", "top query", "search term", "search terms", "keyword phrase", "phrase", "term", "keywords"],
-    volume: ["volume", "search volume", "monthly volume", "monthly search volume", "avg monthly searches", "monthly searches", "searches", "sv"],
+    volume: ["top location s volume", "volume", "search volume", "monthly volume", "monthly search volume", "avg monthly searches", "monthly searches", "searches", "sv"],
     difficulty: ["kd", "keyword difficulty", "difficulty", "seo difficulty", "sd", "kd percent", "organic difficulty", "difficulty score", "keyword difficulty percent"],
-    position: ["current position", "position", "rank", "ranking", "average position", "avg position", "avg rank", "current rank", "pos"],
+    position: ["current position", "position", "rank", "ranking", "average position", "avg position", "avg rank", "current rank", "pos", "current average position"],
     url: ["current url", "url", "ranking url", "page", "landing page", "page url", "top page"],
-    traffic: ["current organic traffic", "traffic", "organic traffic", "clicks", "est traffic", "estimated traffic"],
+    traffic: ["top location s traffic", "current organic traffic", "traffic", "organic traffic", "clicks", "est traffic", "estimated traffic"],
     cpc: ["cpc", "cost per click"],
     branded: ["branded"], informational: ["informational"], commercial: ["commercial"], transactional: ["transactional"],
     intent: ["keyword intents", "keyword intent", "intent", "search intent", "intents"],
     serp_features: ["serp features", "serp features by keyword"],
+    country: ["country", "country code", "top location code", "top location"],
+    locations: ["current locations"],
   },
 };
 const REQUIRED: Record<Kind, string[]> = { pages: ["url"], keywords: ["keyword"] };
@@ -42,7 +46,7 @@ const NULLS = new Set(["", "-", "–", "—", "n/a", "na", "n.a.", "#n/a", "null
 export interface Rejected { line: number; reason: string; value: string }
 export interface IngestResult {
   kind: Kind; source_tool: string; competitor: string; mapping: Record<string, string>; columns_seen: string[];
-  rows: Row[]; rejected: Rejected[]; duplicates: number; warnings: string[]; total_rows: number; header_line: number;
+  rows: Row[]; rejected: Rejected[]; duplicates: number; warnings: string[]; total_rows: number; header_line: number; other_country: number;
   status: "done" | "partial" | "failed"; reason: string;
 }
 
@@ -248,7 +252,7 @@ function mapColumns(heads: string[], kind: Kind): Record<string, number> {
 function detectTool(heads: string[]): string {
   const n = new Set(heads.map(normHeader)); const c = (xs: string[]) => xs.filter(x => n.has(x)).length;
   const sc: Record<string, number> = {
-    ahrefs: c(["current top keyword", "kd", "current organic traffic", "current position", "current traffic", "number of keywords", "current number of keywords", "informational", "page type", "serp features"]) + (n.has("current position") || n.has("current traffic") ? 2 : 0),
+    ahrefs: c(["current top keyword", "kd", "current organic traffic", "current position", "current traffic", "number of keywords", "current number of keywords", "informational", "page type", "serp features", "current average position", "top location code", "current locations"]) + (n.has("current position") || n.has("current traffic") ? 2 : 0),
     semrush: c(["search volume", "keyword difficulty", "traffic percent", "traffic cost", "previous position", "position type", "keyword intents", "serp features by keyword", "number of results", "number of keywords", "competition", "trends", "timestamp"]),
     moz: c(["monthly volume", "organic ctr", "priority", "page authority", "domain authority", "linking domains", "difficulty", "spam score"]),
     gsc: c(["top queries", "top pages", "clicks", "impressions", "ctr", "queries", "page"]) - (hasAny(n, new Set(["volume", "search volume", "kd"])) ? 3 : 0),
@@ -265,6 +269,17 @@ const HOST_OK = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)
 export function cleanDomain(s: string): string {
   s = (s || "").trim().toLowerCase().replace(/^[a-z]+:\/\//, "").split("/")[0].split("?")[0].split("#")[0].split(":")[0];
   return s.replace(/^www\./, "");
+}
+// Export tools name the file after the site: "example.com-organic-keywords-...csv" (sometimes with an 8-character upload code in front).
+const FILE_DOMAIN = new RegExp("^(?:[0-9a-f]{8}-)?(?:https?_+)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+" +
+  "(?:com|net|org|info|biz|co|in|io|ai|app|me|clinic|health|care|hospital|doctor|surgery|dental|skin|hair|beauty|online|site|store|shop|uk|us|ae|au|ca|sg|my|de|fr|nz|za|pk|bd|lk|np))" +
+  "[-_. ]+(?:organic|top|pages?|keywords?|positions?|subdomains?|best|content|site|overview|ranking|semrush|ahrefs)", "i");
+export function domainFromFilename(name: string): string {
+  const m = ((name || "").split(/[\\/]/).pop() || "").trim().match(FILE_DOMAIN);
+  return m ? cleanDomain(m[1]) : "";
+}
+export function inMarket(country: string): boolean {   // an empty country counts as ours: the file simply does not say
+  const c = (country || "").trim().toLowerCase(); return !c || MARKET.some(m => m.toLowerCase() === c);
 }
 export function normaliseUrl(raw: string, competitor = ""): [string | null, string | null] {
   let s = (raw || "").trim().replace(/^["'<> ]+|["'<> ]+$/g, "");
@@ -305,9 +320,10 @@ function num(r: string[], get: Get, f: string, label: string, lo: number | null 
 }
 function pageRow(r: string[], get: Get, comp: string, tool: string, euro: boolean): Row {
   const [url, err] = normaliseUrl(get(r, "url"), comp); if (err) throw new Bad(err);
+  const here = inMarket(get(r, "country"));   // the page is kept, but a top phrase from another country is not demand here
   return { url, traffic: num(r, get, "traffic", "Traffic", 0, null, false, euro), keywords_count: num(r, get, "keywords_count", "Number of keywords", 0, null, true, euro),
-    top_keyword: (get(r, "top_keyword") || "").trim() || null, top_kw_volume: num(r, get, "top_kw_volume", "Top keyword volume", 0, null, true, euro),
-    top_kw_position: num(r, get, "top_kw_position", "Top keyword position", 0, 1000, false, euro), page_type: (get(r, "page_type") || "").trim() || null, source_tool: tool };
+    top_keyword: here ? (get(r, "top_keyword") || "").trim() || null : null, top_kw_volume: here ? num(r, get, "top_kw_volume", "Top keyword volume", 0, null, true, euro) : null,
+    top_kw_position: here ? num(r, get, "top_kw_position", "Top keyword position", 0, 1000, false, euro) : null, page_type: (get(r, "page_type") || "").trim() || null, source_tool: tool };
 }
 function kwRow(r: string[], get: Get, comp: string, tool: string, euro: boolean): Row {
   const k = normKw(get(r, "keyword"));
@@ -322,6 +338,9 @@ function kwRow(r: string[], get: Get, comp: string, tool: string, euro: boolean)
   let position = num(r, get, "position", "Position", 0, 1000, false, euro);
   if (position !== null && position < 1 && position !== 0) throw new Bad(`Position must be 1 or higher (found ${position})`);
   if (position === 0) position = null;
+  const locs = num(r, get, "locations", "Locations", 0, null, false, euro); let traffic = num(r, get, "traffic", "Traffic", 0, null, false, euro);
+  if ((locs || 0) > 1) position = null;   // an average over several countries is not the position in ours
+  if (locs === 0) traffic = null;         // lost phrase: ranks nowhere now, the traffic in the file is the old one
   const kd = num(r, get, "difficulty", "Difficulty", 0, 100, false, euro), cpc = num(r, get, "cpc", "CPC", 0, null, false, euro);
   let intents: Record<string, boolean> = { informational: QUESTION.test(k), commercial: COMMERCIAL.test(k), transactional: TRANSACT.test(k) };
   const txt = (get(r, "intent") || "").toLowerCase();
@@ -329,7 +348,7 @@ function kwRow(r: string[], get: Get, comp: string, tool: string, euro: boolean)
   for (const f of ["informational", "commercial", "transactional"]) if (get(r, f) !== "") intents[f] = truthy(get(r, f));
   if (!Object.values(intents).some(Boolean)) intents.informational = true;
   const br = get(r, "branded");
-  return { keyword: k, volume, difficulty: kd, kd, cpc, position, traffic: num(r, get, "traffic", "Traffic", 0, null, false, euro), url,
+  return { keyword: k, volume, difficulty: kd, kd, cpc, position, traffic, url,
     branded: br !== "" ? truthy(br) : null, serp_features: (get(r, "serp_features") || "").trim() || null, ...intents, source_tool: tool };
 }
 function better(kind: Kind, n: Row, o: Row): boolean {
@@ -340,7 +359,7 @@ function better(kind: Kind, n: Row, o: Row): boolean {
   }
   return (n.traffic || 0) > (o.traffic || 0);
 }
-function summarizeReason(rows: Row[], rej: Rejected[], dup: number): string {
+function summarizeReason(rows: Row[], rej: Rejected[], dup: number, other: number): string {
   if (!rows.length) return "No usable rows. " + (rej.length ? rej[0].reason : "The file has a header but no data rows.");
   const parts: string[] = [];
   if (rej.length) {
@@ -349,6 +368,7 @@ function summarizeReason(rows: Row[], rej: Rejected[], dup: number): string {
     parts.push(`${rej.length} rows skipped: ` + top.map(([t, n]) => `${n} x ${t}`).join("; "));
   }
   if (dup) parts.push(`${dup} repeated rows merged`);
+  if (other) parts.push(`${other} rows for other countries left out`);
   return parts.join(". ");
 }
 
@@ -374,12 +394,13 @@ export function parseFile(data: Uint8Array, filename = "", kindIn?: string | nul
   for (const f of REQUIRED[kind]) if (!(f in mp))
     throw new IngestError(`Column for ${f} not found — we saw: ` + seen.join(", ") + `. Rename your ${LABEL[f]} column to '${f === "keyword" ? "Keyword" : "URL"}' or export again with it included.`);
   const res: IngestResult = { kind, source_tool: detectTool(heads), competitor: "", columns_seen: seen, header_line: hi + 1, mapping: Object.fromEntries(Object.entries(mp).map(([f, i]) => [f, heads[i]])),
-    rows: [], rejected: [], duplicates: 0, warnings: [], total_rows: 0, status: "failed", reason: "" };
+    rows: [], rejected: [], duplicates: 0, warnings: [], total_rows: 0, other_country: 0, status: "failed", reason: "" };
   let comp = competitorIn ? cleanDomain(competitorIn) : "";
   if (comp && !HOST_OK.test(comp)) throw new IngestError(`'${competitorIn}' does not look like a domain. Type it like example.com.`);
   const body = rows.slice(hi + 1);
   if (!body.some(r => r.some(c => c))) throw new IngestError("The file has column names but no data rows. Export the report again and make sure it has results.");
   if (body.length > MAX_ROWS) throw new IngestError(`This file has ${body.length.toLocaleString("en-US")} rows; the limit is ${MAX_ROWS.toLocaleString("en-US")}. Export the top ${MAX_ROWS.toLocaleString("en-US")} rows instead.`);
+  const fromName = comp ? "" : domainFromFilename(filename);
   const get: Get = (r, f) => (f in mp && mp[f] < r.length ? r[mp[f]] : "");
   const cooked: [number, Row][] = [];
   body.forEach((r, off) => {
@@ -387,9 +408,12 @@ export function parseFile(data: Uint8Array, filename = "", kindIn?: string | nul
     if (!r.some(c => c)) return;
     if (/^(total|grand total|totals|summary)\b/i.test((r[0] || "").trim())) return;
     res.total_rows++;
-    try { cooked.push([line, (kind === "pages" ? pageRow : kwRow)(r, get, comp, res.source_tool, euro)]); }
+    if (kind === "keywords" && !inMarket(get(r, "country"))) { res.other_country++; return; }
+    try { cooked.push([line, (kind === "pages" ? pageRow : kwRow)(r, get, comp || fromName, res.source_tool, euro)]); }
     catch (e) { if (!(e instanceof Bad)) throw e; res.rejected.push({ line, reason: e.message, value: (get(r, REQUIRED[kind!][0]) || "").slice(0, 80) }); }
   });
+  if (res.other_country && !cooked.length && !res.rejected.length)
+    throw new IngestError(`Every row in this file is for another country, not ${MARKET[0]}. Export the report for ${MARKET[0]} and upload that.`);
   if (!comp) {
     const hosts = new Map<string, number>(); cooked.forEach(([, r]) => { if (r.url) { const h = cleanDomain(r.url.replace(/^https?:\/\//, "").split(/[/?#]/)[0]); hosts.set(h, (hosts.get(h) || 0) + 1); } });
     if (hosts.size) {
@@ -397,8 +421,11 @@ export function parseFile(data: Uint8Array, filename = "", kindIn?: string | nul
       res.warnings.push(`You did not enter a competitor domain, so we used '${comp}' from the page addresses in the file.`);
       const other = [...hosts.entries()].filter(([h]) => h !== comp).reduce((a, [, n]) => a + n, 0);
       if (other) res.warnings.push(`${other} rows have addresses on other websites; they were saved under '${comp}'. Upload them separately if that is wrong.`);
+    } else if (fromName) {
+      comp = fromName; res.warnings.push(`You did not enter a competitor domain, so we used '${comp}' from the file name.`);
     } else if (kind === "keywords" || cooked.length) throw new IngestError("Tell us which competitor this file is about (for example example.com). The file has no page addresses we can learn it from.");
   }
+  if (res.other_country) res.warnings.push(`${res.other_country} rows are for other countries. They were left out because this site works in ${MARKET[0]}.`);
   res.competitor = comp; const token = brandToken(comp), best = new Map<string, Row>();
   for (const [, row] of cooked) {
     row.competitor = row.competitor_domain = comp;
@@ -415,10 +442,22 @@ export function parseFile(data: Uint8Array, filename = "", kindIn?: string | nul
   }
   if (!res.rows.length && !res.rejected.length) res.warnings.push("The file has column names but no data rows.");
   res.status = !res.rows.length ? "failed" : res.rejected.length ? "partial" : "done";
-  res.reason = summarizeReason(res.rows, res.rejected, res.duplicates);
+  res.reason = summarizeReason(res.rows, res.rejected, res.duplicates, res.other_country);
   return res;
 }
 
 // ---------------------------------------------------------------- database columns (both old and new names are written)
 export const PAGE_COLS = ["url", "traffic", "keywords_count", "top_keyword", "top_kw_volume", "top_kw_position", "page_type", "competitor", "competitor_domain", "source_tool"];
 export const KW_COLS = ["keyword", "volume", "difficulty", "kd", "cpc", "position", "traffic", "url", "branded", "informational", "commercial", "transactional", "serp_features", "competitor", "competitor_domain", "source_tool"];
+// The columns this file really has. Two exports of one site often hold the same phrases with different columns; writing empty values for the
+// missing ones would wipe the difficulty and page address that the other file brought. Same as save_columns / keep_known in ingest.py.
+export function saveColumns(res: IngestResult): string[] {
+  const always = ["competitor", "competitor_domain", "source_tool", "keyword", "branded", "informational", "commercial", "transactional", ...(res.kind === "pages" ? ["url"] : [])];
+  return (res.kind === "pages" ? PAGE_COLS : KW_COLS).filter(c => !(c === "position" && "locations" in res.mapping)   // there it is an average over countries: never overwrite a real position with it
+    && (always.includes(c) || (c === "kd" ? "difficulty" : c) in res.mapping));
+}
+// Fills columns this file does not have from the rows already stored for this site + competitor. Call it just before the upsert.
+export function keepKnown(res: IngestResult, rows: Row[], stored: Row[]): Row[] {
+  const has = new Set(saveColumns(res)), key = res.kind === "pages" ? "url" : "keyword", old = new Map(stored.map(r => [r[key], r]));
+  return rows.map(r => Object.fromEntries(Object.entries(r).map(([c, v]) => [c, has.has(c) ? v : old.get(r[key])?.[c] ?? v])));
+}

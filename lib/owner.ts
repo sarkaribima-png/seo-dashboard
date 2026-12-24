@@ -11,7 +11,7 @@ export const STATUS: Record<string, { label: string; color: string }> = {
   changed: { label: "Topic changed", color: "var(--mut)" },
   skipped: { label: "Skipped", color: "var(--mut)" },
   drafting: { label: "Being written", color: "var(--acc)" },
-  in_review: { label: "Waiting for doctor's review", color: "var(--warn)" },
+  in_review: { label: "Waiting for you to read", color: "var(--warn)" },
   scheduled: { label: "Scheduled to go live", color: "var(--ok)" },
   published: { label: "Live on your site", color: "var(--ok)" },
   failed: { label: "Could not be finished", color: "var(--bad)" },

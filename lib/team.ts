@@ -56,7 +56,7 @@ export function plainError(msg: unknown): string {
 
 export function accessLabel(a: string): string {
   return ({ member_added: "Added to the site", member_removed: "Removed from the site", role_changed: "Role changed", invite_created: "Invitation sent", invite_cancelled: "Invitation cancelled",
-    review_right_changed: "Review right changed", review_recorded: "Doctor review recorded", review_cleared: "Doctor review cleared", site_setting_changed: "Site setting changed",
+    review_right_changed: "Review right changed", review_recorded: "Approval recorded", review_cleared: "Approval cleared", site_setting_changed: "Site setting changed",
     rollback_applied: "Access rules restored to the earlier state" } as Record<string, string>)[a] || "Access change";
 }
 export function auditLine(r: { action: string; actor_email?: string | null; target_email?: string | null; old_value?: string | null; new_value?: string | null; via?: string }): string {

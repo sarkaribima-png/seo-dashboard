@@ -26,6 +26,27 @@ export async function isMember(admin: ReturnType<typeof adminClient>, userId: st
   const r = await admin.from("site_members").select("role").eq("user_id", userId).eq("site_id", site).maybeSingle();
   return !!r.data;
 }
+// May the signed-in person start work on this site? Asked with their OWN token, so it needs no server key and the database rules decide.
+// Falls back to the server key, and only when neither can answer because memberships were never set up is any signed-in person let through (as before),
+// so a half-finished setup can never lock the owner out.
+const setupMissing = (e: any) => /PGRST20\d|42P01|42883/.test(String(e?.code || "")) || /schema cache|does not exist/i.test(String(e?.message || ""));
+export async function mayActOnSite(req: Request, userId: string, site: string): Promise<boolean> {
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer /i, "");
+  const me = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+  const mine = await me.from("site_members").select("site_id").eq("user_id", userId);
+  const admin = adminClient(); let ids: string[] | null = mine.error ? null : (mine.data || []).map((r: any) => String(r.site_id));
+  if (ids === null) {
+    if (setupMissing(mine.error)) return true;
+    if (!admin) return false;
+    const r = await admin.from("site_members").select("site_id").eq("user_id", userId); if (r.error) return false;
+    ids = (r.data || []).map((x: any) => String(x.site_id));
+  }
+  if (site !== "all") return ids.includes(site);
+  if (!ids.length) return false;
+  if (!admin) return true;                                    // cannot see other people's sites from here: membership of at least one is required
+  const all = await admin.from("sites").select("id,active");  // "all" = every site, so the person must belong to every active one
+  return all.error ? false : (all.data || []).filter((x: any) => x.active !== false).every((x: any) => ids!.includes(String(x.id)));
+}
 // tiny in-memory rate limit per user (per server instance; a speed bump, not a guarantee)
 const hits = new Map<string, number[]>();
 export function rateLimited(id: string, max = 20, windowMs = 600_000) {

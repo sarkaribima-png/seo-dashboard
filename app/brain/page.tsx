@@ -30,7 +30,7 @@ export default function SiteBrain() {
           <input placeholder="Niche (e.g. plastic surgery clinic, SaaS, law firm)" value={f.niche || ""} onChange={e => setF({ ...f, niche: e.target.value })} />
           <select value={f.profile || "general"} onChange={e => setF({ ...f, profile: e.target.value })}>{PROFILES.map(p => <option key={p} value={p}>{p.replace("_", " ")} profile</option>)}</select>
           <input placeholder="Never use these words (comma separated)" value={f.banned || ""} onChange={e => setF({ ...f, banned: e.target.value })} />
-          <label className="small"><input type="checkbox" checked={!!f.reviewer_required} onChange={e => setF({ ...f, reviewer_required: e.target.checked })} /> A reviewer must approve every post before it is published</label>
+          <label className="small"><input type="checkbox" checked={!!f.reviewer_required} onChange={e => setF({ ...f, reviewer_required: e.target.checked })} /> A person must approve every post before it is published</label>
         </div>
         <textarea style={area} placeholder="Brand voice: how should the writing sound? Who is the reader?" value={f.brand_voice || ""} onChange={e => setF({ ...f, brand_voice: e.target.value })} />
       </div>

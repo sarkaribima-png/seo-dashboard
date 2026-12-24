@@ -48,7 +48,7 @@ export default function Publisher() {
     <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 14, marginBottom: 14 }}>
       <div className="card tw"><h2>Queue</h2><table><thead><tr><th>Post</th><th>State</th></tr></thead><tbody>
         {queue.map(q => (<tr key={q.id}><td>{q.title}</td><td className="small">
-          {q.status === "approved" ? (waitingReview(q) ? <span className="down">waiting for reviewer</span> : "ready for next slot") : <span className="muted">sent back to draft</span>}
+          {q.status === "approved" ? (waitingReview(q) ? <span className="down">not approved by a person yet</span> : "ready for next slot") : <span className="muted">sent back to draft</span>}
           {gateIssues(q).map((i: string, k: number) => <div key={k} className="muted">{i}</div>)}</td></tr>))}
         {!queue.length && <tr><td colSpan={2} className="muted">Nothing approved is waiting.</td></tr>}</tbody></table>
         <p className="muted small">{approved.length} approved post(s) waiting.</p></div>

@@ -2,15 +2,15 @@
 // Small shared pieces for the owner screens. Presentation only: no data calls here.
 import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
 
-export function Notice({ kind = "info", children, action }: { kind?: "ok" | "warn" | "bad" | "info"; children: ReactNode; action?: { label: string; onClick: () => void } }) {
+export function Notice({ kind = "info", children, action, raw }: { kind?: "ok" | "warn" | "bad" | "info"; children: ReactNode; raw?: string; action?: { label: string; onClick: () => void; disabled?: boolean } }) {
   return (<div className={`notice ${kind}`} role={kind === "bad" ? "alert" : "status"}>
-    <div className="grow">{children}</div>
-    {action && <button onClick={action.onClick}>{action.label}</button>}
+    <div className="grow">{children}<Details raw={raw} /></div>
+    {action && <button onClick={action.onClick} disabled={action.disabled}>{action.label}</button>}
   </div>);
 }
 
 // "What happens next": one plain sentence under every action.
-export const Next = ({ children }: { children: ReactNode }) => <p className="next">{children}</p>;
+export const Next = ({ children }: { children: ReactNode }) => <p className="next"><span>{children}</span></p>;
 
 export function Empty({ title, text, children }: { title: string; text: string; children?: ReactNode }) {
   return (<div className="empty"><h2>{title}</h2><p>{text}</p>{children}</div>);
@@ -22,12 +22,24 @@ export function Skeleton({ rows = 2, h = 74 }: { rows?: number; h?: number }) {
   return (<div aria-busy="true" aria-label="Loading" className="stack">{Array.from({ length: rows }, (_, i) => <div key={i} className="skel" style={{ height: h }} />)}</div>);
 }
 
-// Same words as the status page used, now shared. Never shows a technical message to the owner.
-export const plainRun = (m: string) =>
-  /401|403|bad credentials/i.test(m) ? "The key that lets this page start tasks has expired. Ask your web helper to renew it." :
-  /expired|switched on/i.test(m) ? m :
-  /not configured/i.test(m) ? "Starting tasks from this page is not switched on yet. The task will still run on its normal schedule." :
-  /unauthorized/i.test(m) ? "Please sign in again." : m ? "The task could not be started. Wait a few minutes and try again." : "Started. Check back in 2 to 5 minutes.";
+// Turns the answer of a Run button into a sentence. The status code always stays visible: without it nobody can help.
+export const plainRun = (m: string) => {
+  if (!m) return "Started. Check back in 2 to 5 minutes.";
+  if (/unauthorized/i.test(m)) return "Please sign in again.";
+  if (/not configured/i.test(m)) return "Starting tasks from this page is not switched on yet. The task will still run on its normal schedule.";
+  if (/bad command/i.test(m)) return "The task could not be started (code: unknown command). Ask your web helper to look at it.";
+  if (/\(code |switched on|have access to|sign in again|reach the server/i.test(m)) return m;
+  const c = m.match(/refused:? *(\d{3})/i)?.[1];
+  if (c === "401" || c === "403" || /bad credentials/i.test(m)) return `The key that lets this page start tasks was refused${c ? ` (code ${c})` : ""}. Ask your web helper to renew it.`;
+  return `The task could not be started${c ? ` (code ${c})` : ""}. Wait a few minutes and try again.`;
+};
+
+// The raw message, closed by default and only put on the page when opened, so one screenshot is enough for the web helper.
+export function Details({ raw }: { raw?: string }) {
+  const [open, setOpen] = useState(false);
+  if (!raw) return null;
+  return (<details className="helper" onToggle={e => setOpen((e.target as HTMLDetailsElement).open)}><summary>Details for your web helper</summary>{open && <code>{raw}</code>}</details>);
+}
 
 type Ask = { title: string; body: ReactNode; yes: string; no?: string; danger?: boolean };
 // Replaces window.confirm: a clear question, a button named for the action, and Cancel.
@@ -44,10 +56,20 @@ export function useConfirm(): [(a: Ask) => Promise<boolean>, ReactNode] {
   return [confirm, node];
 }
 
-// A message that clears itself, with an optional Undo that stays for 12 seconds.
-export function useFlash() {
-  const [f, setF] = useState<{ kind: "ok" | "bad" | "info" | "warn"; text: string; undo?: () => void } | null>(null); const t = useRef<any>();
-  const show = useCallback((kind: "ok" | "bad" | "info" | "warn", text: string, undo?: () => void) => { clearTimeout(t.current); setF({ kind, text, undo }); if (kind !== "bad") t.current = setTimeout(() => setF(null), undo ? 12000 : 8000); }, []);
-  const clear = useCallback(() => { clearTimeout(t.current); setF(null); }, []);
-  return { flash: f, show, clear };
+type Say = { ok: boolean; kind: "ok" | "bad" | "info" | "warn"; message: string; raw?: string; undo?: { label: string; run: () => Promise<Say> } };
+// Runs one action at a time, shows its answer in a bar at the bottom (with Undo when there is one), then reloads the page's data.
+export function useActions(reload: () => void | Promise<void>) {
+  const [busy, setBusy] = useState(""); const [say, setSay] = useState<Say | null>(null); const t = useRef<any>(); const again = useRef(reload); again.current = reload;
+  const tell = useCallback((s: Say | null) => { clearTimeout(t.current); setSay(s); if (s && s.kind === "ok") t.current = setTimeout(() => setSay(null), s.undo ? 20000 : 10000); }, []);
+  useEffect(() => () => clearTimeout(t.current), []);
+  const act = useCallback(async (key: string, fn: () => Promise<Say>) => {
+    setBusy(key); tell(null); let r: Say;
+    try { r = await fn(); } catch (e: any) { r = { ok: false, kind: "bad", message: "We could not reach the server. Check your internet connection and try again.", raw: String(e?.message || e).slice(0, 300) }; }
+    try { await again.current(); } catch { /* the page shows its own loading problem */ }
+    setBusy(""); tell(r); return r;
+  }, [tell]);
+  const bar = say ? (<div className={`toast ${say.kind}`} role={say.kind === "bad" ? "alert" : "status"}>
+    <div className="grow"><span>{say.message}</span><Details raw={say.raw} /></div>
+    <div className="btnrow">{say.undo && <button onClick={() => act("undo", say.undo!.run)}>{say.undo.label}</button>}<button onClick={() => tell(null)}>Close</button></div></div>) : null;
+  return { busy, act, bar };
 }

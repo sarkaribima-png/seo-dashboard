@@ -40,7 +40,7 @@ export default function Plan() {
   const waiting = shown.filter(r => r.status === "suggested").length;
 
   return (<Shell>
-    <div className="pagehead"><h1>Content plan</h1><span className="sp" />{sites.length > 1 && <SiteSelect sites={sites} value={site} onChange={setSite} />}</div>
+    <div className="pagehead"><h1>Topic calendar</h1><span className="sp" />{sites.length > 1 && <SiteSelect sites={sites} value={site} onChange={setSite} />}</div>
     <p className="lede">The posts planned for your website, in date order. Topics marked “Waiting for your OK” need a decision from you.</p>
     <ReviewBanner site={cur} />
     <div className="panel" style={{ marginBottom: 14 }}>
@@ -50,22 +50,22 @@ export default function Plan() {
           <button role="tab" aria-selected={view === "month"} className={view === "month" ? "on" : ""} onClick={() => { setView("month"); setOff(0); }}>Month</button></div>
         <div className="btnrow"><button onClick={() => setOff(off - 1)} aria-label="Earlier">‹ Earlier</button><b className="small" aria-live="polite">{range.label}</b><button onClick={() => setOff(off + 1)} aria-label="Later">Later ›</button></div></div>
       <p className="muted small" style={{ margin: "12px 0 0" }}>{max ? `Your plan suggests up to ${max} ${max === 1 ? "post" : "posts"} each week.` : "You have not chosen how many posts you want each week."} <Link href="/settings">Change this</Link>
-        {waiting > 0 && <> · <b style={{ color: "var(--ink)" }}>{waiting} {waiting === 1 ? "topic is" : "topics are"} waiting for your OK.</b> <Link href="/today">Go to today's post</Link></>}</p>
+        {waiting > 0 && <> · <b style={{ color: "var(--ink)" }}>{waiting} {waiting === 1 ? "topic is" : "topics are"} waiting for your OK.</b> <Link href="/home">Go to My posts</Link></>}</p>
     </div>
     {err && <Notice kind="warn">{err}</Notice>}
     {loading && <Skeleton rows={3} h={92} />}
     {!loading && !err && !shown.length && <Empty title={`No posts planned for this ${view}`} text="If you have not made a plan yet, start by uploading competitor files. If you have, try updating your plan or look at another week.">
       <div className="btnrow" style={{ justifyContent: "center" }}><Link href="/upload"><button className="pri">Upload competitor files</button></Link><CreatePlanButton site={site} label="Update my plan" /></div>
-      <Next>The plan is ready 2 to 5 minutes after you ask for it. Topics then show up here and on Today's post.</Next></Empty>}
+      <Next>The plan is ready 2 to 5 minutes after you ask for it. Topics then show up here and on My posts.</Next></Empty>}
     <div className="stack">{shown.map(r => { const w = whyParts(r.why); const c = confidenceLabel(r.confidence); return (<div className="panel" key={r.id} style={{ padding: 16 }}>
       <div className="row" style={{ marginBottom: 4 }}><b>{niceDate(itemDay(r))}</b><span className="muted small">{typeLabel(r.post_type)}</span><span className="sp" /><StatusChip status={r.status} /></div>
       <div style={{ fontSize: 18, fontWeight: 600, fontFamily: "var(--serif)", lineHeight: 1.3 }}>{r.title}</div>
       <div className="small muted" style={{ marginTop: 4 }}>{w.reason || "DATA NOT AVAILABLE"}{c && <> · {c}</>}</div>
       {w.benefit && <div className="small" style={{ marginTop: 4 }}>How it helps: {w.benefit}</div>}
       {(r.status === "failed" || r.status === "skipped") && <div className="small" style={{ marginTop: 4, color: r.status === "failed" ? "var(--bad)" : "var(--mut)" }}>{r.reason || (r.status === "failed" ? "DATA NOT AVAILABLE" : "")}</div>}
-      {r.status === "suggested" && <div className="small" style={{ marginTop: 8 }}><Link href="/today">Decide on this topic</Link></div>}
-      {r.status === "in_review" && <div className="small" style={{ marginTop: 8 }}><Link href="/posts">Open the review screen</Link></div>}
+      {r.status === "suggested" && <div className="small" style={{ marginTop: 8 }}><Link href="/home">Decide on My posts</Link></div>}
+      {r.status === "in_review" && <div className="small" style={{ marginTop: 8 }}><Link href="/home">Read it on My posts</Link></div>}
     </div>); })}</div>
-    {shown.length > 0 && <Next>Approved topics are written, then reviewed, then published on the planned date.</Next>}
+    {shown.length > 0 && <Next>Approved topics are written, then you read and approve them, then they are published.</Next>}
   </Shell>);
 }

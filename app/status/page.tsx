@@ -2,19 +2,13 @@
 import { useCallback, useEffect, useState } from "react";
 import Shell from "@/components/Shell";
 import { supabase, runContent } from "@/lib/supabase";
-import { Empty, Next, Notice, Skeleton } from "@/components/ui";
+import { startMake, startPlan, startPublish, startWrite } from "@/lib/postActions";
+import { Empty, Next, Notice, Skeleton, plainRun } from "@/components/ui";
 
 type Item = { key: string; site_id: string; domain: string; task: string; what: string; code: string; why: string; fix: string; retry_action: string | null; detail: string; since: string };
 type Data = { attention: Item[]; waiting: Item[]; ok: number; skipped: number; checked_at: string };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + " IST";
-// Messages from the Run button come back technical; the owner sees plain English only.
-const plainRunError = (m: string) =>
-  /401|403|bad credentials/i.test(m) ? "The key that lets this page start tasks has expired. Ask your web helper to renew it." :
-  /expired|switched on/i.test(m) ? m :
-  /not configured/i.test(m) ? "The Retry button is not switched on yet. The task will still run on its normal schedule." :
-  /unauthorized/i.test(m) ? "Please sign in again." : m ? "The task could not be started. Wait a few minutes and try again." : "Started. Check back in 2 to 5 minutes.";
-
 export default function Status() {
   const [data, setData] = useState<Data | null>(null); const [err, setErr] = useState(""); const [loading, setLoading] = useState(true);
   const [site, setSite] = useState("all"); const [sites, setSites] = useState<any[]>([]);
@@ -34,8 +28,9 @@ export default function Status() {
 
   async function retry(it: Item) {
     if (!it.retry_action) return;
-    setBusy(it.key); const r = await runContent(it.retry_action, it.site_id);
-    setNote(n => ({ ...n, [it.key]: r.ok ? "Started. Check back in 2 to 5 minutes." : plainRunError(r.message) })); setBusy("");
+    setBusy(it.key); const step = ({ make: startMake, contentplan: startPlan, write: startWrite, publish: startPublish } as Record<string, (s: string) => Promise<{ ok: boolean; message: string }>>)[it.retry_action];   // posts: the same code as "My posts"
+    const r = step && it.site_id ? await step(it.site_id) : await runContent(it.retry_action, it.site_id);
+    setNote(n => ({ ...n, [it.key]: step ? r.message : r.ok ? "Started. Check back in 2 to 5 minutes." : plainRun(r.message) })); setBusy("");
   }
   async function copy(it: Item) {
     const text = [`Site: ${it.domain}`, `Task: ${it.task}`, `Problem code: ${it.code}`, `Since: ${it.since}`, `Details: ${it.detail}`].join("\n");
@@ -45,7 +40,7 @@ export default function Status() {
 
   const a = data?.attention || [], w = data?.waiting || [];
   return (<Shell>
-    <div className="pagehead"><h1>Needs attention</h1><span className="sp" />
+    <div className="pagehead"><h1>Problems</h1><span className="sp" />
       <select value={site} onChange={e => setSite(e.target.value)} aria-label="Website"><option value="all">All websites</option>{sites.map(s => <option key={s.id} value={s.id}>{s.domain}</option>)}</select>
       <button onClick={() => load(site)} disabled={loading}>{loading ? "Checking…" : "Check again"}</button></div>
     <p className="lede">Anything that did not finish is listed here, with the reason and what to do.</p>

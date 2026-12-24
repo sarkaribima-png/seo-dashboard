@@ -33,12 +33,13 @@ function Spark({ data, color }: { data: { v: number }[]; color: string }) {
 
 export default function Projects() {
   const router = useRouter();
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("all") !== "1") router.replace("/home"); }, [router]); // Home = "next best action"; Projects stays at /?all=1
+  useEffect(() => { if (new URLSearchParams(window.location.search).get("all") !== "1") router.replace("/home"); }, [router]); // Home = "My posts"; Projects stays at /?all=1
   const [sites, setSites] = useState<any[]>([]); const [gsc, setGsc] = useState<any[]>([]); const [kws, setKws] = useState<any[]>([]); const [rk, setRk] = useState<any[]>([]);
   const [audits, setAudits] = useState<any[]>([]); const [props, setProps] = useState<any[]>([]); const [posts, setPosts] = useState<any[]>([]);
   const [dev, setDev] = useState<"desktop" | "mobile">("desktop"); const [msg, setMsg] = useState(""); const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("all") !== "1") return;   // on its way to /home: load nothing
     (async () => {
       const s = await supabase.from("sites").select("*").order("id"); setSites((s.data || []).filter((x: any) => x.active !== false));
       const since = d10(Date.now() - 60 * DAY), since2 = d10(Date.now() - 24 * DAY);
@@ -106,7 +107,7 @@ export default function Projects() {
         <div aria-hidden="true" style={{ width: 40, height: 40, borderRadius: 10, background: "var(--acc)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 700, fontFamily: "var(--serif)", fontSize: 20 }}>{c.site.domain[0].toUpperCase()}</div>
         <div style={{ flex: 1, minWidth: 180 }}><b style={{ fontSize: 18, wordBreak: "break-all" }}>{c.site.domain}</b> <span className="badge">{c.site.type === "static" ? "HTML site" : "WordPress"}</span><div className="muted small">{c.site.gsc_property}</div></div>
         <div className="btnrow">
-          <Link href="/today" onClick={() => setCurrentSite(c.site.id, c.site.domain)}><button className="primary">Work on this website</button></Link>
+          <Link href="/home" onClick={() => setCurrentSite(c.site.id, c.site.domain)}><button className="primary">Work on this website</button></Link>
           <button onClick={() => { setCurrentSite(c.site.id, c.site.domain); run("daily", c.site.id); }}>Check now</button>
           <Link href={`/site?site=${c.site.id}`}><button>Details</button></Link></div></div>
       <label className="small" style={{ display: "grid", gap: 4, maxWidth: 420, marginBottom: 14 }}>Should the agent change this site?
@@ -127,7 +128,7 @@ export default function Projects() {
         <div><div className="muted small">Posts</div>
           <div className="small" style={{ marginTop: 4 }}>{c.published} live on your site{c.drafts ? <><br />{c.drafts} written, waiting to be read</> : null}<br /><br /><Link href="/proposals"><b>{c.pending}</b> site {c.pending === 1 ? "fix" : "fixes"} waiting for your OK</Link><br /><span className="muted">{c.applied} done · {c.failed} did not finish</span></div></div>
       </div>
-      <Next>"Work on this website" opens today's post for it. Your choice is remembered on every page.</Next></div>))}
+      <Next>"Work on this website" opens its posts. Your choice is remembered on every page.</Next></div>))}
     {!loading && !sites.length && <Empty title="No websites yet" text="Add your first website to get started."><Link href="/sites"><button className="pri">Add a website</button></Link></Empty>}
   </Shell>);
 }

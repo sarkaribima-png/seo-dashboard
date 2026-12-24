@@ -190,8 +190,8 @@ export function evalLastRun(f: RunFacts, nowMs = Date.now()): Check {
   const ago = h < 1 ? "less than an hour ago" : h < 48 ? `${Math.round(h)} hours ago` : `${Math.round(h / 24)} days ago`;
   const recentFails = f.rows.filter(r => !r.ok && nowMs - Date.parse(r.created_at) < 864e5).length;
   if (h > 24 * 7) return mk({ ...base, status: "fail", what: `The worker last ran ${ago}.`, why: "Daily work (checks, drafts, publishing) has stopped.", fix: "Ask your web helper to check the schedule is switched on.", fixHint: { label: "Copy details for my web helper" }, tech: "latest agent_runs row " + last.created_at });
-  if (h > 36) return mk({ ...base, status: "warn", what: `The worker last ran ${ago}.`, why: "It normally runs every day.", fix: "Check Needs attention; if it is empty, check again tomorrow.", fixHint: { label: "Needs attention", href: "/status" } });
-  if (recentFails) return mk({ ...base, status: "warn", what: `The worker ran ${ago}, but ${recentFails} of its latest steps did not finish.`, why: "Some work may be missing.", fix: "Open Needs attention for the reason and a Retry button.", fixHint: { label: "Needs attention", href: "/status" } });
+  if (h > 36) return mk({ ...base, status: "warn", what: `The worker last ran ${ago}.`, why: "It normally runs every day.", fix: "Check Problems; if it is empty, check again tomorrow.", fixHint: { label: "Problems", href: "/status" } });
+  if (recentFails) return mk({ ...base, status: "warn", what: `The worker ran ${ago}, but ${recentFails} of its latest steps did not finish.`, why: "Some work may be missing.", fix: "Open Problems for the reason and a Try again button.", fixHint: { label: "Problems", href: "/status" } });
   return mk({ ...base, status: "ok", what: `The worker last ran ${ago} and finished normally.`, why: "", fix: "" });
 }
 
@@ -233,7 +233,7 @@ export function startSteps(f: StartFacts): StartStep[] {
     { key: "upload", title: "Upload your data", hint: "Upload a competitor file from your SEO tool.", href: "/upload", cta: "Upload data", done: f.uploads > 0 },
     { key: "plan", title: "Create your plan", hint: "The agent turns your data into topic suggestions.", href: "/plan", cta: "Create plan", done: f.plan > 0 },
     { key: "approve", title: "Approve your first post", hint: "Pick a topic you like. It will be written for you.", href: "/today", cta: "Choose a topic", done: f.approved > 0 },
-    { key: "live", title: "Your first post goes live", hint: "Health posts are read by the doctor first, then published.", href: "/posts", cta: "See posts", done: f.published > 0 },
+    { key: "live", title: "Your first post goes live", hint: "You read and approve every post, then it is published.", href: "/posts", cta: "See posts", done: f.published > 0 },
   ];
 }
 export const currentStep = (steps: StartStep[]) => steps.find(s => !s.done)?.key || null;

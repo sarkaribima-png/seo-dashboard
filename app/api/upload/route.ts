@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { parseFile, IngestError, PAGE_COLS, KW_COLS, Row } from "@/lib/ingest";
+import { parseFile, keepKnown, IngestError, PAGE_COLS, KW_COLS, Row } from "@/lib/ingest";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -57,7 +57,22 @@ export async function POST(req: Request) {
 
   const cols = res.kind === "pages" ? PAGE_COLS : KW_COLS, table = res.kind === "pages" ? "competitor_pages" : "competitor_keywords";
   const on = res.kind === "pages" ? "site_id,competitor,url" : "site_id,competitor,keyword";
-  const rows = res.rows.map(r => ({ site_id: site, upload_id, ...Object.fromEntries(cols.map(c => [c, r[c] ?? null])) }));
+  let rows: Row[] = res.rows.map(r => ({ site_id: site, upload_id, ...Object.fromEntries(cols.map(c => [c, r[c] ?? null])) }));
+  // A second export of the same site often has fewer columns. Keep what an earlier file already brought (difficulty, page address) instead of writing empty values over it.
+  const idCol = res.kind === "pages" ? "url" : "keyword", merged: Row[] = [];
+  for (const comp of Array.from(new Set(rows.map(r => r.competitor)))) {
+    const stored: Row[] = [];
+    for (let from = 0; ; from += 1000) {
+      const got = await sb.from(table).select(cols.join(",")).eq("site_id", site).eq("competitor", comp).order(idCol).range(from, from + 999);
+      if (got.error) {   // not knowing what is stored, we would wipe it: stop before anything is written
+        const why = plainDbError(got.error.message); await sb.from("competitor_uploads").update({ status: "failed", reason: why }).eq("id", upload_id);
+        return NextResponse.json({ ok: false, status: "failed", error: why, upload_id, rows_ok: 0, rows_bad: res.rejected.length }, { status: 500 });
+      }
+      stored.push(...(got.data as any as Row[])); if (got.data.length < 1000) break;
+    }
+    merged.push(...keepKnown(res, rows.filter(r => r.competitor === comp), stored));
+  }
+  rows = merged;
   let saved = 0;
   for (const c of chunks(rows, 400)) {
     const { error } = await sb.from(table).upsert(c, { onConflict: on });

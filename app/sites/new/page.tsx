@@ -79,7 +79,7 @@ export default function NewSite() {
         <select value={niche} onChange={e => setNiche(e.target.value)}><option value="medical">Medical / clinic</option><option value="general">Other business</option></select>
         <input style={{ flex: 1, minWidth: 220 }} placeholder="Medical reviewer name (optional)" value={reviewer} onChange={e => setReviewer(e.target.value)} />
       </div>
-      {niche === "medical" && <p className="small muted">Medical sites: a doctor must still approve every post before it goes live.</p>}
+      {niche === "medical" && <p className="small muted">You read and approve every post before it goes live. The page names the doctor as reviewer only when you confirm that the doctor read it.</p>}
     </div>}
 
     {step === 2 && isWp && <div className="card" style={{ display: "grid", gap: 10 }}>
@@ -112,7 +112,7 @@ export default function NewSite() {
         <p className="small muted">The blog list page should contain the comment <code>&lt;!--SAB-POSTS--&gt;</code> where the list of posts starts, and the site needs a sitemap.xml.</p></>}
       <div className="row" style={{ marginBottom: 0 }}>
         <label className="small">Posts per day <select value={ppd} onChange={e => setPpd(+e.target.value)}>{[0, 1, 2, 3].map(n => <option key={n} value={n}>{n}</option>)}</select></label>
-        <label className="small"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Let the agent pick topics and write drafts every day{niche === "medical" || reviewer.trim() ? " (a doctor still approves each post)" : ""}</label>
+        <label className="small"><input type="checkbox" checked={auto} onChange={e => setAuto(e.target.checked)} /> Let the agent pick topics and write drafts every day{niche === "medical" || reviewer.trim() ? " (you still approve each post)" : ""}</label>
       </div>
     </div>}
 
