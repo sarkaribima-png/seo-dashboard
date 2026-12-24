@@ -127,11 +127,11 @@ export default function MyPosts() {
     return !(s.retry_action === "write" ? starting || writing.length : publishing);
   });
   const retry = (a: string | null) => a === "make" ? (id: string) => prepare(id, pace || now_) : a === "contentplan" ? startPlan : a === "write" ? startWrite : a === "publish" || a === "publisher" ? startPublish : null;
-  type Problem = { key: string; text: React.ReactNode; raw?: string; label?: string; fn?: () => Promise<Result> };
+  type Problem = { key: string; text: React.ReactNode; raw?: string; label?: string; fn?: () => Promise<Result>; drop?: () => Promise<Result> };
   const problems: Problem[] = !has ? [] : [
     ...(cur?.mode === "paused" ? [{ key: "paused", text: <>This website is paused, so nothing is written or published. <Link href="/?all=1">Change this under All projects</Link></> }] : []),
     ...stuck.map(i => ({ key: `stuck${i.id}`, text: <>Writing “{i.title}” started{has.startedAt[i.id] ? ` ${ago(t - has.startedAt[i.id])} ago` : " earlier"} and has not finished.</>, label: "Write it again", fn: () => retryWriting(i.id, site) })),
-    ...failedIdeas.map(i => ({ key: `failed${i.id}`, text: <>“{i.title}” could not be written. {(i.attempts || 0) < 2 ? "It is tried once more at 09:30 IST." : "It will not be tried again by itself."}</>, raw: rawDb(i.error), label: "Try again now", fn: () => retryWriting(i.id, site) })),
+    ...failedIdeas.map(i => ({ key: `failed${i.id}`, text: <>“{i.title}” could not be written. {(i.attempts || 0) < 2 ? "It is tried once more at 09:30 IST." : "It will not be tried again by itself."}</>, raw: rawDb(i.error), label: "Try again now", fn: () => retryWriting(i.id, site), drop: () => stopWriting(i.id, i.title) })),
     ...(notBegun ? [{ key: "late", text: <>The writer was started {ago(t - wr!.at)} ago but has not begun. Your topics are saved and are written by themselves at 09:30 IST.</>, label: "Start again", fn: () => startWrite(site) }] : []),
     ...(makeLate ? [{ key: "makelate", text: <>Preparing was started {ago(t - mk!.at)} ago but nothing has been heard from it.</>, label: "Start again", fn: () => prepare(site, pace || now_) }] : []),
     ...(planLate ? [{ key: "planlate", text: <>New topics were asked for {ago(t - pl!.at)} ago and have not arrived.</>, label: "Ask again", fn: () => startPlan(site) }] : []),
@@ -159,7 +159,7 @@ export default function MyPosts() {
       {has.oldDb && <Notice kind="bad" raw={rawDb(has.oldDb)}>{LATEST_SQL} Until then posts cannot be approved here.</Notice>}
       {has.error && <Notice kind="bad" raw={rawDb(has.error)}>Part of this page could not be loaded. {plainDb(has.error, "Please refresh in a minute.")}</Notice>}
       {running && <Notice kind="info"><Spinner label="" />{[alive ? word.reason_plain || "Preparing your posts." : making ? "Preparing your posts. The best topics are chosen first, then written." : "", nWriting ? `Writing ${nWriting} ${nWriting === 1 ? "post" : "posts"}, usually 2 to 5 minutes${nWriting === 1 ? "" : " each"}.` : "", publishing ? "Publishing your post, usually 2 to 5 minutes." : "", planning ? "Getting new topics, usually 2 to 5 minutes." : ""].filter(Boolean).join(" ")} <span className="muted">This page updates by itself.</span></Notice>}
-      {(allProblems ? problems : problems.slice(0, 1)).map(p => <Notice key={p.key} kind="bad" raw={p.raw} action={p.fn && { label: p.label!, disabled: !!busy, onClick: () => { act(p.key, p.fn!); } }}>{p.text}</Notice>)}
+      {(allProblems ? problems : problems.slice(0, 1)).map(p => <Notice key={p.key} kind="bad" raw={p.raw} action={p.fn && { label: p.label!, disabled: !!busy, onClick: () => { act(p.key, p.fn!); } }}>{p.text}{p.drop && <div style={{ marginTop: 8 }}><button disabled={!!busy} onClick={() => act(p.key + "drop", p.drop!)}>Remove this topic</button></div>}</Notice>)}
       {problems.length > 1 && !allProblems && <p className="small" style={{ marginTop: -6 }}><button className="linkbtn" onClick={() => setAllProblems(true)}>Show {problems.length - 1} more {problems.length === 2 ? "problem" : "problems"}</button></p>}
       {news && <Notice kind={news.kind} action={{ label: "OK", onClick: () => setNews(null) }}>{news.message}</Notice>}
 
