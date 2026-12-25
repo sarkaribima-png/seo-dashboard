@@ -27,7 +27,7 @@ export default function Audits() {
       <div className="card kpi"><div className="l">Images without alt text</div><div className="v">{rows.reduce((s, r) => s + (r.images_no_alt || 0), 0)}</div></div>
       <div className="card kpi"><div className="l">Pages with no/many H1</div><div className="v">{rows.filter(FILTERS["H1 issue"]).length}</div></div>
       <div className="card kpi"><div className="l">Pages with risky claims</div><div className="v">{rows.filter(FILTERS["Risky claims"]).length}</div></div></div>
-    <div className="card" style={{ marginBottom: 14 }}><h2>Pages per issue</h2><div style={{ height: 200 }}><ResponsiveContainer><BarChart data={chart}><CartesianGrid strokeDasharray="3 3" stroke="#8884" /><XAxis dataKey="issue" fontSize={12} /><YAxis allowDecimals={false} fontSize={12} /><Tooltip /><Bar dataKey="pages" fill="#1f6feb" /></BarChart></ResponsiveContainer></div></div>
+    <div className="card" style={{ marginBottom: 14 }}><h2>Pages per issue</h2><div style={{ height: 200 }}><ResponsiveContainer><BarChart data={chart}><CartesianGrid strokeDasharray="3 3" stroke="#8884" /><XAxis dataKey="issue" fontSize={12} /><YAxis allowDecimals={false} fontSize={12} /><Tooltip /><Bar dataKey="pages" fill="#005f8a" /></BarChart></ResponsiveContainer></div></div>
     <div className="row tabs">{Object.keys(FILTERS).map(k => <button key={k} className={f === k ? "on" : ""} onClick={() => setF(k)}>{k}</button>)}</div>
     <div className="card tw"><table><thead><tr><th>Page</th><th>H1</th><th>H2</th><th>Words</th><th>Imgs no alt</th><th>Claims</th><th>Schema</th></tr></thead><tbody>
       {list.map(r => (<tr key={r.id}><td className="small"><a href={r.page} target="_blank" rel="noreferrer">{r.page.replace(/^https?:\/\/[^/]+/, "") || "/"}</a></td>

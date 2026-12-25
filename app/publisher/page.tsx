@@ -36,14 +36,14 @@ export default function Publisher() {
 
   return (<Shell>
     <div className="row"><h1 style={{ margin: 0 }}>Publisher</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} /></div>
-    <p className="muted small">Hourly workflow "publisher". Publishes only inside the IST window, never above the daily cap (counted per UTC+5:30 day), only approved posts that pass the quality gates. Medical sites need the reviewer's approval first. Index checks run at day 1, 3 and 7. Today (IST): {today}.</p>
+    <p className="muted small">Looks every hour. Publishes only inside the IST window, never above the daily cap (counted per UTC+5:30 day), only approved posts that pass the quality gates. Medical sites need the reviewer's approval first. Index checks run at day 1, 3 and 7. Today (IST): {today}.</p>
     {msg && <p className="small">{msg}</p>}
 
     <div className="card tw" style={{ marginBottom: 14 }}><h2>Today's quota</h2><table><thead><tr><th>Site</th><th>Published today</th><th>Daily cap</th><th>Window (IST)</th><th>Mode</th></tr></thead><tbody>
       {sites.map(s => { const n = quota.filter(q => q.site_id === s.id).length; const cap = s.posts_per_day ?? 1;
         return (<tr key={s.id}><td>{s.domain}</td><td className={n >= cap ? "down" : ""}><b>{n}</b></td><td>{cap}</td><td>{s.publish_window_start ?? 9}:00 to {s.publish_window_end ?? 21}:00</td><td>{s.mode}</td></tr>); })}
       {!sites.length && <tr><td colSpan={5} className="muted">No sites.</td></tr>}</tbody></table>
-      <p className="muted small">The cap shown is the site setting. The agent also clamps it to PUBLISHER_MAX_POSTS_PER_DAY (default 5). Posts published by the older content workflow are counted by the agent but not in the "published today" number here.</p></div>
+      <p className="muted small">The cap shown is the site setting. Never more than 5 a day.</p></div>
 
     <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", gap: 14, marginBottom: 14 }}>
       <div className="card tw"><h2>Queue</h2><table><thead><tr><th>Post</th><th>State</th></tr></thead><tbody>

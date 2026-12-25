@@ -41,14 +41,14 @@ export default function Tech() {
   }
 
   return (<Shell>
-    <div className="row"><h1 style={{ margin: 0 }}>Technical SEO</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} /></div>
-    <p className="muted small">Read-only audit (robots.txt, sitemap, redirects, canonicals, noindex, titles/meta, mobile tag, schema, orphans, Core Web Vitals when a PageSpeed key is set). Runs every Monday from GitHub Actions: workflow "tech-audit". Every fix below is a proposal; nothing is changed on the site until you approve it.{last && ` Last audit: ${new Date(last).toLocaleString()}.`}</p>
+    <div className="row"><h1 style={{ margin: 0 }}>Website health</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} /></div>
+    <p className="muted small">Read-only audit (robots.txt, sitemap, redirects, canonicals, noindex, titles/meta, mobile tag, schema, orphans, Core Web Vitals when a PageSpeed key is set). Nothing is changed on the website until you approve it.{last && ` Last audit: ${new Date(last).toLocaleString()}.`}</p>
     {msg && <p className="small">{msg}</p>}
     <div className="grid g4" style={{ marginBottom: 14 }}>
       {["Critical", "High", "Medium", "Low"].map(s => <div key={s} className="card kpi"><div className="l">{s}</div><div className={"v " + sevClass(s)}>{count(s)}</div></div>)}</div>
 
     <div className="card" style={{ marginBottom: 14 }}><h2>Top 5 fixes this week</h2>
-      {!top5.length && <p className="muted">No open findings. Run the "tech-audit" workflow once (GitHub Actions) to fill this page.</p>}
+      {!top5.length && <p className="muted">No open findings. Open SEO agent and press Scan now to fill this page.</p>}
       <ol style={{ margin: 0, paddingLeft: 20 }}>{top5.map(g => <li key={g.issue} style={{ marginBottom: 8 }}>
         <b>{g.issue}</b> <span className={"badge " + sevClass(g.severity)}>{g.severity}</span> <span className="muted small">{g.urls.length} URL{g.urls.length > 1 ? "s" : ""}, effort {g.effort}</span>
         <div className="small">{g.fix}</div></li>)}</ol></div>
@@ -66,6 +66,6 @@ export default function Tech() {
         <td>{g.effort}</td>
         <td className="small"><button onClick={() => triage(g.issue, "fixed")}>Mark fixed</button> <button onClick={() => triage(g.issue, "ignored")}>Ignore</button></td></tr>))}
       {!list.length && <tr><td colSpan={7} className="muted">Nothing to show.</td></tr>}</tbody></table></div>
-    <p className="muted small">The fix text shows the exact tag for the first affected URL; other URLs need the same change with their own address. Core Web Vitals rows appear only if PSI_API_KEY is set in GitHub secrets. Orphan-page check runs only when the whole sitemap fits in one crawl (up to 150 pages).</p>
+    <p className="muted small">The fix text shows the exact tag for the first affected URL; other URLs need the same change with their own address. Orphan-page check runs only when the whole sitemap fits in one crawl (up to 150 pages).</p>
   </Shell>);
 }

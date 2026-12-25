@@ -3,19 +3,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Shell from "@/components/Shell";
 import SiteSelect from "@/components/SiteSelect";
-import PostCard from "@/components/PostCard";
+import PostCard, { EditLink, PostTags } from "@/components/PostCard";
 import FileUpload from "@/components/FileUpload";
 import FocusWords from "@/components/FocusWords";
 import { Empty, Notice, Skeleton, Spinner, useActions } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { pickSite } from "@/lib/currentSite";
-import { Pace, dayPlan, istDay, longDay, paceOf } from "@/lib/dates";
+import { Pace, dayPlan, isUpdate, istDay, longDay, paceOf } from "@/lib/dates";
 import { PlanItem, confidenceLabel, whyParts } from "@/lib/owner";
 import { LATEST_SQL, needsLatestSql, isBusyNote, plainDb, plainPostProblem, rawDb } from "@/lib/plainDb";
 import { Post, Result, clearRun, getRun, prepare, retryWriting, savePace, skipTopic, startPlan, startPublish, startWrite, stopWriting, takeBack, writeOwnTopic, writeTopic } from "@/lib/postActions";
 
 const MIN = 60_000, SHOW = 5;
-const POST_COLS = "publish_on,id,site_id,idea_id,title,status,words,images,issues,error,approved_at,published_at,publish_url,wp_post_id,created_at";
+const V40 = "edited_at,language,", POST_COLS = "publish_on," + V40 + "id,site_id,idea_id,title,status,words,images,issues,error,approved_at,published_at,publish_url,wp_post_id,created_at";
 type Idea = { id: number; title: string; status: string; error: string | null; attempts: number | null; decided_at: string | null };
 type Data = { site: string; topics: PlanItem[]; stopped: PlanItem[]; ideas: Idea[]; startedAt: Record<number, number>; toRead: Post[]; approved: Post[]; live: Post[]; status: any[]; today: Post[]; files: any[]; hasFiles: boolean; newestPlan: number; own: any; oldDb: any; error: any };
 
@@ -32,9 +32,11 @@ const Step = ({ n, id, children }: { n: number; id: string; children: React.Reac
 async function loadAll(site: string): Promise<Data> {
   const of = (t: string, c: string) => supabase.from(t).select(c).eq("site_id", site);
   const count = async (t: string) => { const r = await supabase.from(t).select("site_id", { count: "exact" }).eq("site_id", site).limit(1); return r.error ? 0 : r.count || 0; };
-  // Before schema_v39 there is no publish_on: read the posts without it, so the page still shows everything, and say which update is missing.
+  // Before schema_v39 there is no publish_on, before schema_v40 no language: read the posts without it, so the page still shows everything, and say which update is missing.
   let oldDb: any = null;
-  const posts = async (q: (c: string) => any) => { const r = await q(POST_COLS); if (!r.error || !needsLatestSql(r.error)) return r; oldDb = r.error; return q(POST_COLS.replace("publish_on,", "")); };
+  const posts = async (q: (c: string) => any) => {
+    const r = await q(POST_COLS); if (!r.error || !(needsLatestSql(r.error) || /\blanguage\b/.test(r.error.message || ""))) return r;
+    oldDb = r.error; const r2 = await q(POST_COLS.replace(V40, "")); return r2.error && needsLatestSql(r2.error) ? q(POST_COLS.replace("publish_on," + V40, "")) : r2; };
   const [plan, newest, ideas, waiting, live, status, up, kw, pg, own] = await Promise.all([
     of("content_plan", "*").in("status", ["suggested", "approved", "drafting"]).order("score", { ascending: false, nullsFirst: false }).order("publish_date", { ascending: true }).limit(300),
     of("content_plan", "id").order("id", { ascending: false }).limit(1),
@@ -156,7 +158,7 @@ export default function MyPosts() {
     {sites && !sites.length && !sitesErr && <Empty title="No website yet" text="Add your website first. Then this page shows what to do."><Link href="/sites/new"><button className="pri">Add a website</button></Link></Empty>}
     {(!sites || (site && !has)) && <Skeleton rows={3} h={130} />}
     {has && pace && <>
-      {has.oldDb && <Notice kind="bad" raw={rawDb(has.oldDb)}>{LATEST_SQL} Until then posts cannot be approved here.</Notice>}
+      {has.oldDb && <Notice kind="bad" raw={rawDb(has.oldDb)}>{LATEST_SQL} Until then posts cannot be approved or edited here.</Notice>}
       {has.error && <Notice kind="bad" raw={rawDb(has.error)}>Part of this page could not be loaded. {plainDb(has.error, "Please refresh in a minute.")}</Notice>}
       {running && <Notice kind="info"><Spinner label="" />{[alive ? word.reason_plain || "Preparing your posts." : making ? "Preparing your posts. The best topics are chosen first, then written." : "", nWriting ? `Writing ${nWriting} ${nWriting === 1 ? "post" : "posts"}, usually 2 to 5 minutes${nWriting === 1 ? "" : " each"}.` : "", publishing ? "Publishing your post, usually 2 to 5 minutes." : "", planning ? "Getting new topics, usually 2 to 5 minutes." : ""].filter(Boolean).join(" ")} <span className="muted">This page updates by itself.</span></Notice>}
       {(allProblems ? problems : problems.slice(0, 1)).map(p => <Notice key={p.key} kind="bad" raw={p.raw} action={p.fn && { label: p.label!, disabled: !!busy, onClick: () => { act(p.key, p.fn!); } }}>{p.text}{p.drop && <div style={{ marginTop: 8 }}><button disabled={!!busy} onClick={() => act(p.key + "drop", p.drop!)}>Remove this topic</button></div>}</Notice>)}
@@ -184,7 +186,7 @@ export default function MyPosts() {
 
       <section className="panel sec" aria-labelledby="s3"><Step n={3} id="s3">Ready for you to read{has.toRead.length > 0 && ` (${has.toRead.length})`}</Step>
         {has.toRead.length ? <ul className="list">{has.toRead.map(p => <PostCard key={p.id} post={p} site={cur} plan={days} act={act} busy={busy} />)}</ul>
-          : <p className="muted" style={{ margin: "8px 0 0" }}>{running ? "Nothing yet. Finished posts show up here." : "Nothing to read right now."}</p>}
+          : <p className="muted" style={{ margin: "8px 0 0" }}>{running ? "Nothing yet. Finished posts show up here." : <>Nothing to read right now. <Link href="/write">Write one article</Link></>}</p>}
       </section>
 
       <section className="panel sec" aria-labelledby="s4"><Step n={4} id="s4">On the way and live</Step>
@@ -193,10 +195,10 @@ export default function MyPosts() {
             return row(`i${i.id}`, i.title, on ? "Being written now" : i.error ? "Could not be written, see the message at the top" : s ? "Next in line to be written" : "Will be written by itself at 09:30 IST",
               !on && <>{!s && !i.error && !notBegun && <button disabled={!!busy} onClick={() => act(`n${i.id}`, () => startWrite(site))}>Write now</button>}<button aria-label={`Stop: ${i.title}`} disabled={!!busy} onClick={() => act(`x${i.id}`, () => stopWriting(i.id, i.title))}>Stop</button></>); })}
           {[...has.approved].sort((a, b) => days.approvedOn[a.id].localeCompare(days.approvedOn[b.id])).map(p => { const today = days.approvedOn[p.id] === days.today;
-            return row(`p${p.id}`, p.title, postProblem(p) ? <span className="down">{postProblem(p)}</span> : outNow(p) || (publishing && today) ? "Approved. Being published now" : <><span className="pill ok">Approved</span> Goes live {today ? "today, at the next run (hourly from 9 to 21, and 19:30 IST)" : longDay(days.approvedOn[p.id])}</>,
-              <>{today && !publishing && <button disabled={!!busy} onClick={() => act(`g${p.id}`, () => startPublish(site))}>{postProblem(p) ? "Try again" : "Publish now"}</button>}{!outNow(p) && <button aria-label={`Take back: ${p.title}`} disabled={!!busy} onClick={() => act(`b${p.id}`, () => takeBack(p))}>Take back</button>}</>); })}
-          {has.live.slice(0, 5).map(p => row(`l${p.id}`, p.title, <><span className="pill ok">Live</span> since {longDay(istDay(new Date(p.published_at!)))}</>,
-            p.publish_url && /^https?:\/\//.test(p.publish_url) && <a href={p.publish_url} target="_blank" rel="noreferrer">Open the live page<span className="sr">: {p.title}, opens in a new tab</span></a>))}
+            return row(`p${p.id}`, p.title, postProblem(p) ? <span className="down">{postProblem(p)}</span> : outNow(p) || (publishing && today) ? "Approved. Being published now" : <><span className="pill ok">Approved</span> <PostTags post={p} />{isUpdate(p) ? "The page is updated" : "Goes live"} {today ? "today, at the next run (hourly from 9 to 21, and 19:30 IST)" : longDay(days.approvedOn[p.id])}</>,
+              <>{today && !publishing && <button disabled={!!busy} onClick={() => act(`g${p.id}`, () => startPublish(site))}>{postProblem(p) ? "Try again" : "Publish now"}</button>}{!outNow(p) && <EditLink post={p} />}{!outNow(p) && <button aria-label={`Take back: ${p.title}`} disabled={!!busy} onClick={() => act(`b${p.id}`, () => takeBack(p))}>Take back</button>}</>); })}
+          {has.live.slice(0, 5).map(p => row(`l${p.id}`, p.title, <><span className="pill ok">Live</span> <PostTags post={p} />since {longDay(istDay(new Date(p.published_at!)))}</>,
+            <>{p.publish_url && /^https?:\/\//.test(p.publish_url) && <a href={p.publish_url} target="_blank" rel="noreferrer">Open the live page<span className="sr">: {p.title}, opens in a new tab</span></a>}<EditLink post={p} /></>))}
         </ul>
         {!writing.length && !queued.length && !has.approved.length && !has.live.length && <p className="muted" style={{ margin: "8px 0 0" }}>Posts you approve appear here with their day, and with a link once they are live.</p>}
       </section>
@@ -214,6 +216,7 @@ export default function MyPosts() {
           <label htmlFor="own" className="sr">My own topic</label>
           <input id="own" style={{ flex: "1 1 200px", minWidth: 0 }} maxLength={200} placeholder="Or type your own topic" value={own} onChange={e => setOwn(e.target.value)} />
           <button disabled={!!busy || own.trim().length < 5}>{busy === "own" ? "Starting…" : "Write my topic"}</button></form>
+        <p className="small muted" style={{ margin: "8px 0 0" }}>Another language, length or a source text? <Link href="/write">Write one article</Link></p>
       </details></section>
     </>}
   </div></Shell>);

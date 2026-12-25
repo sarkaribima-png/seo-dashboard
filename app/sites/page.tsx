@@ -44,13 +44,13 @@ export default function Sites() {
   }
 
   return (<Shell>
-    <h1>Sites</h1>
+    <h1>Websites</h1>
     <p className="muted small">Every site the agent works on. Add a new one here. No code or file edits needed.</p>
-    {msg && <p className="small" style={{ color: "#f85149" }}>{msg}</p>}
+    {msg && <p className="small" style={{ color: "#b3372f" }}>{msg}</p>}
     <div className="card"><Link href="/sites/new"><button className="ok">Add a site</button></Link> <span className="small muted">A short guided form. It checks the connection and stores the logins safely.</span></div>
     <div className="card tw"><table><thead><tr><th>Site</th><th>Type</th><th>Search Console</th><th>Mode</th><th>Daily posts</th><th></th></tr></thead><tbody>
       {list.map(s => (<tr key={s.id} style={{ opacity: s.active === false ? .5 : 1 }}>
-        <td className="small"><b>{s.domain}</b><div className="muted">id: {s.id}</div></td><td className="small">{s.type === "static" ? "HTML" : "WordPress"}</td><td className="small">{s.gsc_property || "–"}</td>
+        <td className="small"><b>{s.domain}</b><div className="muted">id: {s.id}</div></td><td className="small">{s.type === "static" ? "HTML" : s.type === "cms" ? ({ shopify: "Shopify", ghost: "Ghost", webflow: "Webflow", webhook: "Webhook" } as any)[s.cms?.platform] || "Hosted platform" : "WordPress"}</td><td className="small">{s.gsc_property || "–"}</td>
         <td className="small">{s.active === false ? "off" : s.mode}</td>
         <td className="small">{s.type === "static" ? <FtpEdit s={s} reload={load} /> : null}
         {<><select value={s.posts_per_day ?? 1} onChange={async e => { const { error } = await supabase.from("sites").update({ posts_per_day: +e.target.value }).eq("id", s.id); if (error) alert(plainDb(error)); else load(); }}>{[0, 1, 2, 3].map(n => <option key={n} value={n}>{n}/day</option>)}</select>

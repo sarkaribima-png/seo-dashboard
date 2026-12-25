@@ -85,7 +85,7 @@ export default function Tracking() {
   }
 
   const f = (n: number | null) => (n == null ? "–" : n.toFixed(1));
-  const arrow = (d: number | null) => (d == null ? "" : d <= -0.5 ? <span style={{ color: "#3fb950" }}> ▲ {Math.abs(d).toFixed(1)}</span> : d >= 0.5 ? <span style={{ color: "#f85149" }}> ▼ {d.toFixed(1)}</span> : <span className="muted"> =</span>);
+  const arrow = (d: number | null) => (d == null ? "" : d <= -0.5 ? <span style={{ color: "#3fb39a" }}> ▲ {Math.abs(d).toFixed(1)}</span> : d >= 0.5 ? <span style={{ color: "#b3372f" }}> ▼ {d.toFixed(1)}</span> : <span className="muted"> =</span>);
   const alerts = kws.filter(k => k.active && DEV.some(d => stats[k.id]?.[d]?.alert));
 
   const chart = useMemo(() => {
@@ -110,11 +110,11 @@ export default function Tracking() {
   }
 
   return (<Shell>
-    <div className="row"><h1 style={{ margin: 0 }}>Rank tracking</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} /><button onClick={run}>Update rankings now</button><button onClick={runSerp}>Check competitors now</button><button onClick={report}>Copy report</button></div>
+    <div className="row"><h1 style={{ margin: 0 }}>Keyword positions</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} /><button onClick={run}>Update rankings now</button><button onClick={runSerp}>Check competitors now</button><button onClick={report}>Copy report</button></div>
     <p className="muted small">Average Google position for each keyword, desktop and mobile separately (from Search Console, about 2 days behind). Lower is better. Lines on the chart show when the page was edited.</p>
     {msg && <p className="small">{msg}</p>}
     <p className="muted small">Two ways to track: <b>Your position</b> (free, Search Console, always on) and <b>Competitors in the top 10</b> (paid API, switch on per keyword). Competitor checks this month: ${usage.toFixed(2)} of ${(+(sites.find(x => x.id === site)?.serp_monthly_budget_usd ?? 5)).toFixed(2)} budget.</p>
-    {alerts.length > 0 && <div className="card" style={{ borderColor: "#f85149" }}><b>Needs attention</b>{alerts.map(k => <div key={k.id} className="small">• <b>{k.keyword}</b> dropped. Check what changed on the page before it fell, and roll it back if an agent change matches the date.</div>)}</div>}
+    {alerts.length > 0 && <div className="card" style={{ borderColor: "#b3372f" }}><b>Needs attention</b>{alerts.map(k => <div key={k.id} className="small">• <b>{k.keyword}</b> dropped. Check what changed on the page before it fell, and roll it back if an agent change matches the date.</div>)}</div>}
     <div className="card" style={{ display: "grid", gap: 8 }}>
       <input placeholder="Keyword, e.g. liposuction in gurgaon" value={kw} onChange={e => setKw(e.target.value)} />
       <input placeholder="Page that should rank (https://www.kalosa.in/…)" value={page} onChange={e => setPage(e.target.value)} />
@@ -130,8 +130,8 @@ export default function Tracking() {
     {sel && <div className="card"><div className="row"><b>{sel.keyword}</b><span className="sp" /><button onClick={() => setSel(null)}>Close</button></div>
       {chart.length ? <div style={{ width: "100%", height: 320 }}><ResponsiveContainer><LineChart data={chart as any[]} margin={{ top: 10, right: 20, bottom: 0, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" opacity={0.3} /><XAxis dataKey="day" tick={{ fontSize: 11 }} /><YAxis reversed domain={[1, "dataMax + 3"]} tick={{ fontSize: 11 }} allowDecimals={false} /><Tooltip /><Legend />
-        <Line type="monotone" dataKey="desktop" stroke="#58a6ff" dot={false} connectNulls /><Line type="monotone" dataKey="mobile" stroke="#f0883e" dot={false} connectNulls />
-        {marks.map((m, i) => <ReferenceLine key={i} x={m.day} stroke="#a371f7" strokeDasharray="4 4" label={{ value: m.label, fontSize: 10, fill: "#a371f7", position: "insideTop" }} />)}
+        <Line type="monotone" dataKey="desktop" stroke="#005f8a" dot={false} connectNulls /><Line type="monotone" dataKey="mobile" stroke="#c2512f" dot={false} connectNulls />
+        {marks.map((m, i) => <ReferenceLine key={i} x={m.day} stroke="#a869b5" strokeDasharray="4 4" label={{ value: m.label, fontSize: 10, fill: "#a869b5", position: "insideTop" }} />)}
       </LineChart></ResponsiveContainer></div> : <p className="muted small">No data yet for this keyword. Press “Update rankings now”. If it stays empty, Google has no impressions for this exact query yet.</p>}
       <SerpTable serp={serp.filter(x => x.device === dev)} dev={dev} setDev={setDev} own={(sites.find(x => x.id === site)?.domain || "").replace(/^www\./, "")} watch={watch} on={!!sel.serp} />
     </div>}
@@ -147,7 +147,7 @@ function SerpTable({ serp, dev, setDev, own, watch, on }: { serp: any[]; dev: st
       <button className={dev === "desktop" ? "on" : ""} onClick={() => setDev("desktop")}>Desktop</button><button className={dev === "mobile" ? "on" : ""} onClick={() => setDev("mobile")}>Mobile</button></div>
     {!cur.length ? <p className="muted small">{on ? "No check yet. Press “Check competitors now”." : "Competitor tracking is Off for this keyword. Switch it On in the list above to see who ranks in the top 10 (uses the paid API)."}</p> :
       <table><tbody>{cur.map(r => { const mine = r.domain.replace(/^www\./, "").endsWith(own), b = before(r.url);
-        return (<tr key={r.position} style={mine ? { background: "rgba(63,185,80,.12)" } : undefined}><td className="small">#{r.position}{b && b !== r.position ? <span className={b > r.position ? "" : "muted"} style={{ color: b > r.position ? "#3fb950" : "#f85149" }}> {b > r.position ? "▲" : "▼"}{Math.abs(b - r.position)}</span> : null}</td>
+        return (<tr key={r.position} style={mine ? { background: "rgba(63,185,80,.12)" } : undefined}><td className="small">#{r.position}{b && b !== r.position ? <span className={b > r.position ? "" : "muted"} style={{ color: b > r.position ? "#3fb39a" : "#b3372f" }}> {b > r.position ? "▲" : "▼"}{Math.abs(b - r.position)}</span> : null}</td>
           <td className="small"><b>{mine ? "YOU · " : ""}{r.domain}</b><div className="muted">{r.title}</div></td>
           <td>{!mine && <button onClick={() => watch(r.url)}>Watch</button>}</td></tr>); })}</tbody></table>}
   </div>);

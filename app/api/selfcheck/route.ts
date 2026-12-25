@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { adminClient, canCreateSites, rateLimited, userFromRequest } from "@/lib/serverAuth";
+import { adminClient, firstSetup, rateLimited, userFromRequest } from "@/lib/serverAuth";
 import { runCheck, scrub, type Cfg } from "@/lib/conncheck";
+import { checkCms, cleanCms, cmsAddress } from "@/lib/cmscheck";
+import { keyFor } from "@/lib/toolStore";
 import { decryptSecret, vaultConfigured, type Kind } from "@/lib/vault";
 import {
   Check, FUNCTIONS, TABLES, bySeverity, evalAgentChecks, evalCompetitor, evalConnection, evalEnv, evalGithub, evalLastRun, evalPlan, evalSchema, isMissingColumn, isMissingFunction,
@@ -26,7 +28,7 @@ async function who(req: Request) {
   const mine = await admin.from("site_members").select("site_id").eq("user_id", user.id);
   let ids: string[] | null = null;                       // null = all sites (first-ever set-up, or membership table not there yet)
   if (mine.error) ids = null; else if ((mine.data || []).length) ids = mine.data!.map((r: any) => r.site_id);
-  else if (!(await canCreateSites(admin, user.id))) return { err: NextResponse.json({ error: "You do not have access to the system check." }, { status: 403 }) };
+  else if (!(await firstSetup(admin))) return { err: NextResponse.json({ error: "You do not have access to the system check." }, { status: 403 }) };
   return { user, admin, ids };
 }
 async function sitesFor(admin: Admin, ids: string[] | null): Promise<SiteRow[]> {
@@ -112,6 +114,13 @@ const KINDS_WP: Kind[] = ["wp_user", "wp_app_password"], KINDS_FTP: Kind[] = ["f
 async function connectionCheck(admin: Admin, s: SiteRow): Promise<Check> {
   if (s.mode === "paused") return evalConnection(s, { paused: true, vault: "ok", missingKinds: [] });
   if (!vaultConfigured()) return evalConnection(s, { vault: "off", missingKinds: [] });
+  if (s.type === "cms") {                                     // Shopify, Ghost, Webflow, webhook: the saved key, and only for the address it was saved for
+    const c = cleanCms((s as any).cms).cms; if (!c) return evalConnection(s, { vault: "ok", missingKinds: ["cms"] });
+    const at = cmsAddress(c, String(s.domain || "")), [key, secret] = await Promise.all([keyFor(admin as any, s.id, "cms_key", at), keyFor(admin as any, s.id, "cms_secret", at)]);
+    if (!(c.platform === "webhook" ? secret : key)) return { ...evalConnection(s, { vault: "ok", missingKinds: ["cms_key"] }), fix: "Open Connections and enter the key of this website.", fixHint: { label: "Open Connections", href: "/connections" } };
+    const r = await checkCms(c, { key: key || "", secret: secret || "" }, String(s.domain || "")), e = evalConnection(s, { vault: "ok", missingKinds: [], result: { ...r, summary: clean(r.summary), fix: clean(r.fix) } });
+    return e.fixHint ? { ...e, fixHint: { label: "Open Connections", href: "/connections" } } : e;
+  }
   const wp = s.type === "wordpress"; const need = wp ? KINDS_WP : KINDS_FTP;
   const r = await admin.from("site_credentials").select("kind,ciphertext").eq("site_id", s.id);
   if (r.error) return evalConnection(s, { vault: "ok", missingKinds: [] });             // "did not finish"

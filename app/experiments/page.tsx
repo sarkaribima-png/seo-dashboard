@@ -73,7 +73,7 @@ export default function Experiments() {
       {rows.map(r => (<tr key={r.id}>
         <td className="small" style={{ minWidth: 220 }}><b>{KIND[r.kind] || r.kind}</b> <span className="muted">#{r.id} · {new Date(r.applied_at).toISOString().slice(0, 10)} ({r.elapsed}d ago)</span>
           <div className="muted">{r.page.replace(/^https?:\/\/[^/]+/, "")}</div>{r.ks.length ? <div className="muted">tracked: {r.ks.join(", ")}</div> : <div className="muted">no tracked keyword for this page</div>}
-          {r.others > 0 && <div style={{ color: "#d29922" }}>mixed: {r.others} other change(s) on this page nearby</div>}</td>
+          {r.others > 0 && <div style={{ color: "#d09a1c" }}>mixed: {r.others} other change(s) on this page nearby</div>}</td>
         <td className="small">{f(r.m.dB)} → {f(r.m.dA)}</td><td className="small">{f(r.m.mB)} → {f(r.m.mA)}</td>
         <td className="small">{r.m.cB} → {r.m.cA} <span className="muted">({pct(r.m.cB, r.m.cA)})</span></td><td className="small">{r.m.iB} → {r.m.iA} <span className="muted">({pct(r.m.iB, r.m.iA)})</span></td>
         <td><span className={`badge ${r.tone === "ok" ? "b-applied" : r.tone === "bad" ? "b-failed" : "b-pending"}`}>{r.verdict}</span></td></tr>))}

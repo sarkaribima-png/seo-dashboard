@@ -8,6 +8,7 @@ import { runAgent, supabase } from "@/lib/supabase";
 import { setCurrentSite } from "@/lib/currentSite";
 import { Empty, Next, Notice, Skeleton, plainRun, useConfirm } from "@/components/ui";
 import { plainDb } from "@/lib/plainDb";
+import { placeAfterLogin } from "@/lib/afterLogin";
 
 const DAY = 864e5;
 const d10 = (t: number) => new Date(t).toISOString().slice(0, 10);
@@ -31,15 +32,21 @@ function Spark({ data, color }: { data: { v: number }[]; color: string }) {
   return <div style={{ height: 44 }}><ResponsiveContainer><AreaChart data={data} margin={{ top: 2, right: 0, bottom: 0, left: 0 }}><Area type="monotone" dataKey="v" stroke={color} fill={color} fillOpacity={0.18} strokeWidth={1.5} isAnimationActive={false} /></AreaChart></ResponsiveContainer></div>;
 }
 
-export default function Projects() {
-  const router = useRouter();
-  useEffect(() => { if (new URLSearchParams(window.location.search).get("all") !== "1") router.replace("/home"); }, [router]); // Home = "My posts"; Projects stays at /?all=1
+// "/" only decides where to go: visitors see the public page, signed-in people "My posts" (or the welcome while they have no website). Projects stays at /?all=1.
+export default function Front() {
+  const router = useRouter(); const [show, setShow] = useState(false);
+  useEffect(() => { (async () => {
+    const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+    if (!data.session) router.replace("/welcome"); else if (new URLSearchParams(window.location.search).get("all") === "1") setShow(true); else router.replace(await placeAfterLogin());
+  })(); }, [router]);
+  return show ? <Projects /> : <div className="center muted" role="status"><span><span className="spin" aria-hidden="true" />Loading…</span></div>;
+}
+function Projects() {
   const [sites, setSites] = useState<any[]>([]); const [gsc, setGsc] = useState<any[]>([]); const [kws, setKws] = useState<any[]>([]); const [rk, setRk] = useState<any[]>([]);
   const [audits, setAudits] = useState<any[]>([]); const [props, setProps] = useState<any[]>([]); const [posts, setPosts] = useState<any[]>([]);
   const [dev, setDev] = useState<"desktop" | "mobile">("desktop"); const [msg, setMsg] = useState(""); const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("all") !== "1") return;   // on its way to /home: load nothing
     (async () => {
       const s = await supabase.from("sites").select("*").order("id"); setSites((s.data || []).filter((x: any) => x.active !== false));
       const since = d10(Date.now() - 60 * DAY), since2 = d10(Date.now() - 24 * DAY);
@@ -117,8 +124,8 @@ export default function Projects() {
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 4 }}>
             <div style={{ width: 56, height: 56, borderRadius: "50%", border: `4px solid ${hcol(c.health)}`, display: "grid", placeItems: "center", fontWeight: 700, fontSize: 18 }}>{c.health ?? "–"}</div>
             <div className="small muted">{c.pages ? <>{c.pages} pages checked<br />{c.noAlt} missing picture text<br />{c.badH1} heading {c.badH1 === 1 ? "problem" : "problems"}{c.risky ? <><br />{c.risky} risky {c.risky === 1 ? "claim" : "claims"}</> : null}</> : <a href="#" onClick={e => { e.preventDefault(); run("audit-all", c.site.id); }}>Check this site now</a>}</div></div></div>
-        <div><div className="muted small">Visits from Google</div><div style={{ fontSize: 26, fontWeight: 700 }}>{c.clicks.toLocaleString()}<Delta v={pct(c.clicks, c.clicksP)} /></div><Spark data={c.cs} color="#1f6feb" /></div>
-        <div><div className="muted small">Times shown on Google</div><div style={{ fontSize: 26, fontWeight: 700 }}>{c.impr.toLocaleString()}<Delta v={pct(c.impr, c.imprP)} /></div><Spark data={c.is} color="#8957e5" /></div>
+        <div><div className="muted small">Visits from Google</div><div style={{ fontSize: 26, fontWeight: 700 }}>{c.clicks.toLocaleString()}<Delta v={pct(c.clicks, c.clicksP)} /></div><Spark data={c.cs} color="#005f8a" /></div>
+        <div><div className="muted small">Times shown on Google</div><div style={{ fontSize: 26, fontWeight: 700 }}>{c.impr.toLocaleString()}<Delta v={pct(c.impr, c.imprP)} /></div><Spark data={c.is} color="#a869b5" /></div>
         <div><div className="muted small">Average position on Google</div><div style={{ fontSize: 26, fontWeight: 700 }}>{f1(c.pos)}<Delta v={c.pos && c.posPrev ? pct(c.pos, c.posPrev) : null} inv /></div>
           <div className="small muted" style={{ marginTop: 6 }}>A lower number is better.<br />From Google Search Console.</div></div>
         <div><div className="muted small">Search words we follow: <b style={{ color: "var(--ink)" }}>{c.tracked}</b>{c.ntracked > c.tracked ? ` of ${c.ntracked}` : ""}</div>

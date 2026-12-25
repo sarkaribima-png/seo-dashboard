@@ -71,7 +71,7 @@ export default function Strategy() {
 
     <div className="row tabs">{["all", "improved", "flat", "worse", "too_early", "DATA NOT AVAILABLE"].map(k => <button key={k} className={flt === k ? "on" : ""} onClick={() => setFlt(k)}>{k === "all" ? "All" : LABEL[k]}</button>)}</div>
     <div className="card" style={{ display: "grid", gap: 12 }}>
-      {!list.length && <p className="muted">No follow-ups yet. They appear after a change is applied (run the "seo-strategist" workflow once).</p>}
+      {!list.length && <p className="muted">No follow-ups yet. They appear after a change is applied.</p>}
       {list.map(r => { const d = days(r.applied_at); const c3 = r.check_day3, c14 = r.check_day14, c28 = r.check_day28; return (
         <div key={r.id} style={{ borderBottom: "1px solid var(--line)", paddingBottom: 10 }}>
           <div className="row" style={{ marginBottom: 4 }}><Badge v={r.verdict} /><b>{r.kind}</b><a href={r.url} target="_blank" rel="noreferrer" className="small">{path(r.url)}</a><span className="sp" />

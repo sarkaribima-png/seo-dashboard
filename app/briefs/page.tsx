@@ -36,7 +36,7 @@ export default function Briefs() {
       <div className="card" key={r.id}>
         <div className="row"><b>{b.working_title || r.keyword}</b><span className="sp" /><span className="badge">{r.status}</span></div>
         <div className="muted small">Keyword: {r.keyword} · intent: {r.intent} · type: {r.page_type} · schema: {r.schema_type} · #{r.id}</div>
-        {r.ymyl && <div className="small" style={{ color: "#d29922", margin: "6px 0" }}>Medical topic. {b.ymyl?.note}</div>}
+        {r.ymyl && <div className="small" style={{ color: "#d09a1c", margin: "6px 0" }}>Medical topic. {b.ymyl?.note}</div>}
         {r.target_url && <div className="small" style={{ margin: "6px 0" }}>{b.recommendation} <a href={r.target_url} target="_blank" rel="noreferrer">{r.target_url}</a></div>}
         <details><summary>Outline, questions and links</summary><div className="small">
           <div><b>H1:</b> {b.h1}</div><div><b>Meta draft:</b> {b.meta_description_draft}</div>

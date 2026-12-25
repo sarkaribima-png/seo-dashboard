@@ -67,13 +67,13 @@ export default function Performance() {
   async function runNow() { setBusy(true); const r = await runContent("evaluate", scope === "ALL" ? "all" : scope); setMsg(r.message || (r.ok ? "Started. Refresh in 2-5 minutes." : "Could not start")); setBusy(false); }
 
   return (<Shell>
-    <div className="row"><h1 style={{ margin: 0 }}>Performance</h1><span className="sp" />
+    <div className="row"><h1 style={{ margin: 0 }}>Agent scorecard</h1><span className="sp" />
       <select value={scope} onChange={e => setScope(e.target.value)}>{sites.map(s => <option key={s.id} value={s.id}>{s.domain}</option>)}<option value="ALL">All sites (agents only)</option></select>
       {weeks.length > 0 && <select value={week} onChange={e => setWeek(e.target.value)}>{weeks.map(w => <option key={w}>{w}</option>)}</select>}
       <button disabled={busy} onClick={runNow}>Run now</button></div>
-    <p className="muted small">Weekly scorecards (workflow "evaluator", Mondays). Grades come from fixed thresholds in the agent code; small samples are marked Low confidence. Lifts compare 14 days before and after a change in Search Console: that is correlation, not proof the change caused it.</p>
+    <p className="muted small">Weekly scorecards, made every Monday. Grades come from fixed thresholds in the agent code; small samples are marked Low confidence. Lifts compare 14 days before and after a change in Search Console: that is correlation, not proof the change caused it.</p>
     {msg && <p className="small">{msg}</p>}
-    {!rows.length && !msg && <p className="muted">No scorecards yet. Run the "evaluator" workflow once from GitHub Actions or press Run now.</p>}
+    {!rows.length && !msg && <p className="muted">No scorecards yet. Press Run now to make the first one.</p>}
 
     {site && <div className="card" style={{ marginBottom: 14 }}>
       <div className="row"><Grade g={site.grade} /><div><h2 style={{ margin: 0 }}>Site SEO outcomes</h2><span className="muted small">{site.week} · confidence {sm.confidence || "Low"}</span></div></div>

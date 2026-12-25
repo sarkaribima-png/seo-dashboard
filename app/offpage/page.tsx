@@ -74,7 +74,7 @@ export default function Offpage() {
 
   return (<Shell>
     <div className="row"><h1 style={{ margin: 0 }}>Off-page &amp; Local SEO</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} /></div>
-    <p className="muted small">The agent only plans and writes drafts (max 5 new tasks per site per week, every Monday: workflow "offpage"). A person posts, emails or asks. No paid links, no guarantees, no incentivised or scripted reviews. On medical sites a reviewer must OK each text before it is posted. Missing facts are shown as DATA NOT AVAILABLE.</p>
+    <p className="muted small">The agent only plans and writes drafts (max 5 new tasks per site per week, every Monday). A person posts, emails or asks. No paid links, no guarantees, no incentivised or scripted reviews. On medical sites a reviewer must OK each text before it is posted. Missing facts are shown as DATA NOT AVAILABLE.</p>
     {msg && <p className="small">{msg}</p>}
     <div className="grid g2" style={{ alignItems: "start" }}>
       {COLS.map(([k, name]) => <div key={k}><h2>{name} <span className="muted small">({by[k].length})</span></h2>{by[k].map(card)}{!by[k].length && <p className="muted small">Nothing here.</p>}</div>)}</div>

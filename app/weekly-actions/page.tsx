@@ -32,7 +32,7 @@ export default function Plan() {
     <div className="row"><h1 style={{ margin: 0 }}>Weekly Action Plan</h1><span className="sp" />
       {weeks.length > 0 && <select value={week} onChange={e => setWeek(e.target.value)}>{weeks.map(w => <option key={w}>{w}</option>)}</select>}
       </div>
-    <p className="muted small">Plans are created every Monday by the GitHub workflow <b>seo-orchestrator</b> (to run it now: GitHub, Actions, seo-orchestrator, Run workflow).</p>
+    <p className="muted small">A new plan is made every Monday.</p>
     {err && <div className="card" style={{ marginBottom: 14, borderColor: "var(--warn)" }}>{err}</div>}
     {!loading && !err && <p className="muted small">Max 5 tasks per site per week, high impact and low effort first. {total > 0 ? <b>{total} task(s) need your approval.</b> : "Nothing needs approval right now."} No change reaches a live site without your approval on the Proposals page.</p>}
     {loading && <p className="muted">Loading…</p>}

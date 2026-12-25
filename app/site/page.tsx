@@ -44,7 +44,7 @@ export default function SiteDetail() {
   }, [rows]);
 
   async function setMode(mode: string) {
-    if (mode === "live" && !confirm("Live mode: approved AND new title/meta proposals will be applied to the site (1 page/day). Continue?")) return;
+    if (mode === "live" && !confirm("Changes and posts that you approve will be put on the website. Continue?")) return;
     const { error } = await supabase.from("sites").update({ mode }).eq("id", site);
     if (error) alert(plainDb(error)); else setSites(sites.map(s => (s.id === site ? { ...s, mode } : s)));
   }
@@ -54,8 +54,8 @@ export default function SiteDetail() {
   const f1 = (x: number | null) => (x == null ? "–" : x.toFixed(1));
 
   return (<Shell>
-    <div className="row"><h1 style={{ margin: 0 }}>Site details</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} />
-      {cur && <select value={cur.mode} onChange={e => setMode(e.target.value)}><option value="dry-run">dry-run (proposals only)</option><option value="live">live (auto-apply 1/day)</option><option value="paused">paused</option></select>}
+    <div className="row"><h1 style={{ margin: 0 }}>Google results</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} />
+      {cur && <select value={cur.mode} onChange={e => setMode(e.target.value)}><option value="dry-run">Suggest only</option><option value="live">Apply what I approve</option><option value="paused">paused</option></select>}
       <button onClick={() => run("daily")}>Run now</button></div>
     {msg && <p className="muted small">{msg}</p>}
     <div className="grid g4" style={{ marginBottom: 14 }}>
@@ -73,12 +73,12 @@ export default function SiteDetail() {
         <select value={device} onChange={e => setDevice(e.target.value)}><option value="ALL">All devices</option><option value="MOBILE">Mobile</option><option value="DESKTOP">Desktop</option></select></div>
         <div style={{ height: 260 }}><ResponsiveContainer><LineChart data={byDate}><CartesianGrid strokeDasharray="3 3" stroke="#8884" /><XAxis dataKey="date" fontSize={11} />
           <YAxis yAxisId="l" fontSize={11} /><YAxis yAxisId="r" orientation="right" fontSize={11} /><Tooltip /><Legend />
-          <Line yAxisId="l" type="monotone" dataKey="clicks" stroke="#1f6feb" dot={false} /><Line yAxisId="r" type="monotone" dataKey="impressions" stroke="#8957e5" dot={false} /></LineChart></ResponsiveContainer></div></div>
+          <Line yAxisId="l" type="monotone" dataKey="clicks" stroke="#005f8a" dot={false} /><Line yAxisId="r" type="monotone" dataKey="impressions" stroke="#a869b5" dot={false} /></LineChart></ResponsiveContainer></div></div>
       <div className="card"><h2>Average position: mobile vs desktop</h2>
         <div style={{ height: 260 }}><ResponsiveContainer><LineChart data={pos}><CartesianGrid strokeDasharray="3 3" stroke="#8884" /><XAxis dataKey="date" fontSize={11} />
           <YAxis reversed domain={["auto", "auto"]} fontSize={11} /><Tooltip /><Legend />
-          <Line type="monotone" dataKey="MOBILE" stroke="#d29922" dot={false} connectNulls /><Line type="monotone" dataKey="DESKTOP" stroke="#1a7f4b" dot={false} connectNulls /></LineChart></ResponsiveContainer></div>
+          <Line type="monotone" dataKey="MOBILE" stroke="#d09a1c" dot={false} connectNulls /><Line type="monotone" dataKey="DESKTOP" stroke="#2f7d5b" dot={false} connectNulls /></LineChart></ResponsiveContainer></div>
         <p className="muted small">Lower is better. The data is 2-3 days behind (Search Console delay).</p></div></div>
-    {!sites.length && <p className="muted">No sites yet. Run the agent once (workflow "daily") to create the site row.</p>}
+    {!sites.length && <p className="muted">No websites yet. Add one under Setup, Websites.</p>}
   </Shell>);
 }

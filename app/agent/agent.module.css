@@ -1,0 +1,7 @@
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start;justify-content:space-between}.top p{margin:0}.top h2{margin:0 0 4px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 0;padding-top:14px;border-top:1px solid var(--line)}.nums dt{color:var(--mut);font-size:13px}.nums dd{margin:0;font-size:24px;font-weight:700;line-height:1.25}
+.group{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.group h3{margin:0;font-size:15px}.group>p{margin:2px 0 0}
+.group ul,.list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:12px}.group li,.list li{padding:12px;border-radius:8px;background:var(--bg);min-width:0}.group li>p,.list li>p{margin:8px 0}
+.head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;overflow-wrap:anywhere;font-size:14px}.head a{font-weight:600}
+.diff{display:grid;gap:10px;margin:8px 0}.diff b{font-size:13px}.diff>div>div{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;font-size:14px}.diff span,.diff i{color:var(--mut)}
+.diff p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}.new{font-weight:600}.lines{font-weight:400}.diff .lines{display:grid;gap:6px}.diff .line{color:var(--ink);font-weight:600}.line b{display:block;color:var(--mut);font-weight:500}.steps{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}

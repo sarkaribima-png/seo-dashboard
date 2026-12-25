@@ -84,7 +84,7 @@ export default function Fixer() {
             <span className="muted"> · {r.source === "llm" ? "Claude" : r.source === "rule" ? "rule" : "audit"}{r.llm_cost_usd ? ` · $${Number(r.llm_cost_usd).toFixed(4)}` : ""}</span></div>
           <Diff f={r} />
           <details><summary className="muted">Why / evidence</summary><div className="muted">{r.rationale}</div><div className="muted">Evidence: {r.evidence}</div></details>
-          {r.reason && (r.status === "failed" || r.status === "rolled_back") && <div className="small" style={{ color: "#f85149" }}>{r.reason}</div>}
+          {r.reason && (r.status === "failed" || r.status === "rolled_back") && <div className="small" style={{ color: "#b3372f" }}>{r.reason}</div>}
           {r.status === "applied" && <div className="muted small">Applied, waiting for the live check ({r.verify_tries || 0}/3 checks missed).</div>}</td>
         <td><span className={`badge b-${r.status}`}>{r.manual ? "manual" : r.status.replace("_", " ")}</span></td>
         <td style={{ whiteSpace: "nowrap" }}>
@@ -94,7 +94,7 @@ export default function Fixer() {
           {r.status === "approved" && <span className="muted small">applies on the next run</span>}
           {(r.status === "applied" || r.status === "verified") && !r.manual && <button disabled={busy === r.id || !r.proposal_id} onClick={() => rollback(r)}>Rollback</button>}
           {r.manual && <Link href="/tech">Tech page</Link>}</td></tr>))}
-      {!list.length && <tr><td colSpan={4} className="muted">Nothing here. Fixes appear after the "technical-fixer" workflow has run on open findings.</td></tr>}</tbody></table></div>
+      {!list.length && <tr><td colSpan={4} className="muted">Nothing here yet. Fixes appear after a scan has found something.</td></tr>}</tbody></table></div>
     <p className="muted small">Approve → the agent applies it on its next run (daily, or Run now), checks the live page, and only then marks the finding fixed. If the fix does not show on the live page it is removed again and the finding stays open. Medical sites: title/meta and alt text also need “Mark as reviewed” on the Proposals page.</p>
   </Shell>);
 }

@@ -81,7 +81,7 @@ export default function Proposals() {
         <td className="small" style={{ minWidth: 180 }}><a href={r.page} target="_blank" rel="noreferrer">{r.page.replace(/^https?:\/\/[^/]+/, "") || "/"}</a><div className="muted">#{r.id} · {new Date(r.created_at).toLocaleDateString()}</div></td>
         <td className="small" style={{ minWidth: 320 }}>
           <div className="muted">{({ title_meta: "Title + meta", schema: "Schema", internal_link: "Internal link", content_add: "New section", alt_text: "Image alt text" } as any)[r.kind] || r.kind}{r.source ? " · " + (r.source === "onpage" ? "old-pages batch" : r.source.replace("rank:", "keyword: ")) : ""}</div>
-          {r.new?.review && <div className="small" style={{ color: "#d29922" }}>{r.new.review}: medical site, a doctor must check this before it goes live.</div>}
+          {r.new?.review && <div className="small" style={{ color: "#d09a1c" }}>{r.new.review}: medical site, a doctor must check this before it goes live.</div>}
           {r.kind === "title_meta" && <><div className="old">{r.old?.title}</div><div className="new">{r.new?.title} <span className="muted">({r.new?.title?.length})</span></div>
             <div className="old" style={{ marginTop: 6 }}>{r.old?.meta}</div><div>{r.new?.meta} <span className="muted">({r.new?.meta?.length})</span></div></>}
           {r.kind === "schema" && <details open><summary>{r.new?.type}</summary><pre className="small" style={{ whiteSpace: "pre-wrap", maxHeight: 220, overflow: "auto" }}>{JSON.stringify(r.new?.json_ld, null, 2)}</pre></details>}
@@ -92,7 +92,7 @@ export default function Proposals() {
             {(r.new?.images || []).map((i: any, n: number) => <tr key={n}><td className="muted" style={{ maxWidth: 220, wordBreak: "break-all" }}>{String(i.src).split("/").pop()}{i.section ? <div>under “{i.section}”</div> : null}</td><td className="new">{i.alt}</td></tr>)}</tbody></table>
             <div className="muted">{r.new?.basis}</div></details>}
           {(r.kind === "content_add" || r.kind === "alt_text" || r.kind === "title_meta") && r.reviewed_by && <div className="muted small">Reviewed by {r.reviewed_by}</div>}
-          {r.status === "failed" && r.reason && <div className="small" style={{ color: "#f85149" }}>{r.reason}</div>}
+          {r.status === "failed" && r.reason && <div className="small" style={{ color: "#b3372f" }}>{r.reason}</div>}
           {r.reason && <details><summary className="muted">Why</summary><div className="muted">{r.reason}</div></details>}</td>
         <td><span className={`badge b-${r.status}`}>{r.status.replace("_", " ")}</span></td>
         <td style={{ whiteSpace: "nowrap" }}>

@@ -58,14 +58,14 @@ export default function Reports() {
     <style>{`@media print{.nav,.noprint{display:none!important}body{background:#fff;color:#000}.card{border:none;padding:0}}`}</style>
     <div className="row noprint"><h1 style={{ margin: 0 }}>Reports</h1><span className="sp" /><SiteSelect sites={sites} value={site} onChange={setSite} />
       <button onClick={load}>Refresh</button><button onClick={copy} disabled={!sel}>Copy report</button><button onClick={() => window.print()} disabled={!sel}>Print / PDF</button></div>
-    <p className="muted small noprint">Weekly report (every Monday) and monthly report, made from Search Console data only. Changes in position and clicks show a pattern, not a proven reason. Run it now: GitHub Actions → report → Run workflow.</p>
+    <p className="muted small noprint">Weekly report (every Monday) and monthly report, made from Search Console data only. Changes in position and clicks show a pattern, not a proven reason.</p>
     {msg && <p className="small noprint">{msg}</p>}
     <div className="grid" style={{ gridTemplateColumns: "minmax(200px,260px) 1fr", alignItems: "start" }}>
       <div className="card noprint">{rows.map(r => (
         <div key={r.id} onClick={() => setSel(r)} style={{ cursor: "pointer", padding: "8px 6px", borderRadius: 8, background: sel?.id === r.id ? "var(--line)" : undefined }}>
           <b>{r.period === "week" ? "Weekly" : "Monthly"}</b> <span className="muted small">{r.period_start} → {r.period_end}</span>
           <div className="small muted">{(r.json?.alerts || []).filter((a: any) => a.severity !== "info").length} alert · confidence {r.json?.confidence || "–"}</div></div>))}
-        {!rows.length && <span className="muted small">{loading ? "Loading…" : "No reports yet. Run the “report” workflow (or: python -m seo_agent.report <site> --period week)."}</span>}</div>
+        {!rows.length && <span className="muted small">{loading ? "Loading…" : "No reports yet. The first one is made next Monday."}</span>}</div>
       <div className="card">{sel ? <>
         {alerts.length > 0 && <div className="noprint" style={{ borderLeft: "4px solid var(--bad)", paddingLeft: 10, marginBottom: 10 }}><b>{alerts.length} alert</b><div className="small muted">{alerts.slice(0, 3).map((a: any, i: number) => <div key={i}>• {a.title}</div>)}</div></div>}
         <Md text={sel.markdown} /></> : <span className="muted">Select a report.</span>}</div>
