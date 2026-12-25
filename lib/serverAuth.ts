@@ -1,5 +1,6 @@
 // SERVER ONLY helpers shared by the /api/sites/* routes.
 import { createClient } from "@supabase/supabase-js";
+import { planSaysAdd } from "@/lib/plan";
 export function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.SUPABASE_SERVICE_KEY;
   if (!url || !key) return null;
@@ -12,12 +13,19 @@ export async function userFromRequest(req: Request) {
   const { data, error } = await sb.auth.getUser(token);
   return error || !data.user ? null : data.user;
 }
-// Who may add sites: anyone who already owns/administers a site, or (first-ever setup) anyone while nobody is a member yet.
+// Who may add sites. With plans (schema_v41.sql): a person with an account of their own, as far as their plan allows, so a new customer can add the first one.
+// Before that update: anyone who already owns/administers a site. In both cases: anyone while nobody is a member yet (first-ever setup).
 export async function canCreateSites(admin: ReturnType<typeof adminClient>, userId: string) {
   if (!admin) return false;
+  const plan = await planSaysAdd(admin, userId); if (plan) return plan.ok;
   // no `head: true`: PostgREST answers a HEAD on a missing table with an empty 404, which supabase-js reports as "no error, no rows"
   const mine = await admin.from("site_members").select("site_id", { count: "exact" }).eq("user_id", userId).limit(1);
   if (!mine.error && (mine.count || 0) > 0) return true;
+  return firstSetup(admin);
+}
+// True only while nobody is a member of any website: a brand-new install. (Not the same as "may add a website": new customers may do that too, and must not see anything of others.)
+export async function firstSetup(admin: ReturnType<typeof adminClient>) {
+  if (!admin) return false;
   const all = await admin.from("site_members").select("site_id", { count: "exact" }).limit(1);
   return !all.error && (all.count || 0) === 0;
 }

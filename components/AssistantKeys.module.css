@@ -1,0 +1,4 @@
+.key{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.key code,.code pre{overflow-wrap:anywhere;padding:9px 12px;border-radius:6px;background:var(--card);border:1px solid var(--line);font-size:13px}.key code,.addr{user-select:all;overflow-wrap:anywhere}
+.create{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin:12px 0 18px}.create label{display:grid;gap:4px;font-size:14px;flex:1 1 240px;max-width:420px}
+.code{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start;margin:6px 0 16px}.code pre{flex:1 1 260px;min-width:0;margin:0;background:var(--bg);white-space:pre-wrap}
+.how h3{font-size:15px;margin:16px 0 4px}

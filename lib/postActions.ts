@@ -1,7 +1,7 @@
 // The one place where a post moves forward: prepared (topic chosen and written) -> approved with a day -> live. Every button on every page calls these functions, nothing else does.
 import { runContent, supabase } from "@/lib/supabase";
-import { plainDb, rawDb } from "@/lib/plainDb";
-import { DayPlan, Pace, longDay } from "@/lib/dates";
+import { LATEST_SQL, plainDb, rawDb } from "@/lib/plainDb";
+import { DayPlan, Pace, isUpdate, longDay } from "@/lib/dates";
 import { PlanItem, isoDay, mondayOf } from "@/lib/owner";
 
 export type Result = { ok: boolean; kind: "ok" | "warn" | "bad"; message: string; raw?: string; undo?: { label: string; run: () => Promise<Result> } };
@@ -85,14 +85,109 @@ export async function stopWriting(idea: number, title: string): Promise<Result> 
   return r.data?.length ? ok(`Stopped. “${title}” will not be written.`) : { ok: false, kind: "warn", message: "Too late to stop: the writer has already begun. You can reject the post when it is ready." };
 }
 
-export async function writeOwnTopic(site: string, text: string): Promise<Result> {
-  const title = text.trim().replace(/\s+/g, " ").slice(0, 200), today = new Date();
-  const ins = await supabase.from("content_plan").insert({ site_id: site, week_start: isoDay(mondayOf(today)), publish_date: isoDay(today), title, primary_keyword: title.toLowerCase(), post_type: "blog",
+// A topic the owner types himself, with his own settings. The order matters: the settings are saved BEFORE the writer is started, and when they cannot be saved the topic is taken back.
+export type WriteOptions = { keyword?: string; language?: string; tone?: string; notes?: string; source_url?: string; source_text?: string; words?: number };
+export const MAX_TITLES = 10, MAX_SOURCE = 12_000;      // the writer reads this many characters of a source
+type Added = Result & { idea: number };
+const oneLine = (t: string) => t.trim().replace(/\s+/g, " ");
+export function cleanOptions(o: WriteOptions): Record<string, string> {
+  const out: Record<string, string> = {}, put = (k: string, v: string | undefined, max: number) => { const t = String(v || "").trim(); if (t) out[k] = t.slice(0, max); };
+  if (!/^(english|en)$/i.test(String(o.language || "").trim())) put("language", o.language, 40);
+  put("tone", o.tone, 80); put("notes", o.notes, 2000); put("source_text", o.source_text, MAX_SOURCE); if (!out.source_text) put("source_url", o.source_url, 1000); return out;
+}
+/** Why this source address cannot be used, or "". The writer checks it again. */
+export function sourceProblem(url: string): string {
+  const t = url.trim(); if (!t) return "";
+  let u: URL; try { u = new URL(t); } catch { return "This web address does not look right. It should start with https://"; }
+  if (!/^https?:$/.test(u.protocol) || !u.hostname.includes(".")) return "This web address does not look right. It should start with https://";
+  return /(^|\.)(youtube\.com|youtu\.be)$/i.test(u.hostname) ? "A YouTube address cannot be read. Open the video, copy its transcript and paste it as text." : "";
+}
+const noColumn = (e: any) => /42703|PGRST204/.test(String(e?.code || "")) || /does not exist|schema cache/i.test(String(e?.message || ""));
+async function addOwnTopic(site: string, text: string, o: WriteOptions, strict: boolean): Promise<Added> {
+  const title = oneLine(text).slice(0, 200), keyword = (oneLine(o.keyword || "") || title).toLowerCase().slice(0, 200), today = new Date(), options = cleanOptions(o), like = keyword.replace(/[\\%_]/g, "\\$&");
+  const no = (message: string, kind: "warn" | "bad" = "warn", raw?: string): Added => ({ ok: false, kind, message, raw, idea: 0 });
+  const prior = await supabase.from("content_ideas").select("id,status").eq("site_id", site).ilike("primary_keyword", like).order("id").limit(1);
+  if (prior.error) return no(plainDb(prior.error), "bad", `content_ideas select: ${rawDb(prior.error)}`);
+  const old: any = prior.data?.[0]; if (old && ["approved", "drafting"].includes(old.status)) return no("A post with the same main search words is already on its way. You find it under My posts.");
+  const insert = () => supabase.from("content_plan").insert({ site_id: site, week_start: isoDay(mondayOf(today)), publish_date: isoDay(today), title, primary_keyword: keyword, post_type: "blog",
     why: { text: "You chose this topic yourself.", reason: "You chose this topic yourself." }, status: "suggested" }).select("id");
-  if (ins.error) return bad(ins.error, "content_plan insert", ins.error.code === "23505" ? "This topic is already in your list or on its way." : undefined);
-  const r = await writeTopic({ id: ins.data[0].id, title, site_id: site });
-  if (!r.ok) await supabase.from("content_plan").delete().eq("id", ins.data[0].id).eq("status", "suggested");   // refused (for example a word that is not allowed): leave nothing behind
-  return r;
+  let ins = await insert(), swapped: any = null;
+  if (ins.error?.code === "23505") {                                             // the same words are in the topic list: a suggestion, or a topic that was stopped earlier. The owner's own wording takes its place
+    const x = await supabase.from("content_plan").select("*").eq("site_id", site).ilike("primary_keyword", like).in("status", ["suggested", "changed", "approved"]).limit(1), row: any = x.data?.[0];
+    if (row && (row.status !== "approved" || old?.status === "rejected")) { const del = await supabase.from("content_plan").delete().eq("id", row.id).eq("status", row.status).select("id"); if (del.data?.length) { swapped = row; ins = await insert(); } }
+  }
+  const putBack = async () => { if (swapped && swapped.status !== "approved") { const { id, created_at, ...copy } = swapped; await supabase.from("content_plan").insert({ ...copy, status: "suggested", idea_id: null }); } };
+  if (ins.error) { await putBack(); return ins.error.code === "23505" ? no("This topic is already in your list or on its way.") : no(plainDb(ins.error), "bad", `content_plan insert: ${rawDb(ins.error)}`); }
+  const plan = ins.data![0].id, dropPlan = async () => { const r = await supabase.from("content_plan").delete().eq("id", plan).select("id"); await putBack(); return !r.error; };
+  const ap = await supabase.rpc("approve_content_plan_item", { p_id: plan });
+  if (ap.error) { await dropPlan(); return no(plainDb(ap.error), "bad", `approve_content_plan_item: ${rawDb(ap.error)}`); }      // refused (for example a word that is not allowed): leave nothing behind
+  const idea = Number(ap.data), st = await supabase.from("content_ideas").select("status").eq("id", idea).maybeSingle();
+  if (st.data?.status === "drafted" || st.data?.status === "published") { await dropPlan(); return no("There is already a post with the same main search words, so a second one will not be written. You find it under My posts."); }
+  const up = await supabase.from("content_ideas").update({ options, word_count: o.words || null }).eq("id", idea).eq("status", "approved").select("id");
+  if (!up.error && up.data?.length) return { ...ok("Added."), idea };
+  if (up.error && !strict && noColumn(up.error)) return { ...ok("Added."), idea };      // before the database update there are no settings, and none were asked for
+  const back = await supabase.from("content_ideas").update({ status: "rejected" }).eq("id", idea).eq("status", "approved").select("id");
+  const raw = up.error ? `content_ideas.options update: ${rawDb(up.error)}` : "content_ideas.options update: no row changed";
+  if (back.error || !back.data?.length) return no("Your settings could not be saved and the writer may already have begun without them. Open My posts and press Stop, or reject the post when it is ready.", "bad", raw);
+  await dropPlan(); if (!old) await supabase.from("content_ideas").delete().eq("id", idea).eq("status", "rejected");
+  return no(`Your settings could not be saved, so this topic was taken back and will not be written. ${up.error && noColumn(up.error) ? LATEST_SQL : "Please try again."}`, "bad", raw);
+}
+export type Written = Result & { added: string[]; refused: { title: string; message: string; raw?: string }[] };
+/** One or several articles with the same settings. The writer is started once, after every topic has its settings. */
+export async function writeArticles(site: string, list: string[], o: WriteOptions): Promise<Written> {
+  const titles = list.map(oneLine).filter((t, i, a) => t && a.findIndex(x => x.toLowerCase() === t.toLowerCase()) === i).slice(0, MAX_TITLES), added: string[] = [], ideas: [number, string][] = [], refused: Written["refused"] = [];
+  const probe = await supabase.from("content_ideas").select("options,word_count").eq("site_id", site).limit(1);      // look first: without these fields nothing is started at all
+  if (probe.error) return { ok: false, kind: "bad", message: `Nothing was started, because your settings could not be saved. ${noColumn(probe.error) ? LATEST_SQL : plainDb(probe.error)}`, raw: `content_ideas.options: ${rawDb(probe.error)}`, added, refused };
+  for (const t of titles) {
+    let r: Added; try { r = await addOwnTopic(site, t, titles.length > 1 ? { ...o, keyword: "" } : o, true); } catch { r = { ok: false, kind: "bad", message: "We could not reach the server. Look under My posts whether this topic was added.", idea: 0 }; }
+    if (r.ok) { added.push(t); ideas.push([r.idea, t]); } else refused.push({ title: t, message: r.message, raw: r.raw });
+  }
+  const n = added.length; if (!n) return { ok: false, kind: "bad", message: refused.length === 1 ? refused[0].message : "None of these topics could be started. The reasons are listed below.", raw: refused[0]?.raw, added, refused };
+  const s = await start("write", site), what = n === 1 ? `“${added[0]}”` : `${n} posts`, undo = { label: n === 1 ? "Stop" : "Stop all", run: () => stopAll(ideas) };
+  const r = s.ok ? ok(`${what} ${n === 1 ? "is" : "are"} being written, usually 2 to 5 minutes${n === 1 ? "" : " each"}. You read ${n === 1 ? "it" : "them"} before anything goes live.`, undo) : { ...savedNotStarted(s, n === 1 ? "Saved." : `${n} topics are saved.`, "writer", WRITE_LATER), undo };
+  return { ...r, added, refused };
+}
+async function stopAll(ideas: [number, string][]): Promise<Result> {
+  if (ideas.length === 1) return stopWriting(...ideas[0]);
+  let n = 0; for (const [id, t] of ideas) if ((await stopWriting(id, t)).ok) n++;
+  return n === ideas.length ? ok(`Stopped. None of the ${n} posts will be written.`) : { ok: n > 0, kind: "warn", message: `${n} of ${ideas.length} were stopped. The writer has already begun with the others. You can reject those when they are ready.` };
+}
+// The short box on "My posts": normal length, English, no source.
+export async function writeOwnTopic(site: string, text: string): Promise<Result> {
+  const title = oneLine(text).slice(0, 200), r = await addOwnTopic(site, title, {}, false); if (!r.ok) return r;
+  const s = await start("write", site), undo = { label: "Stop", run: () => stopWriting(r.idea, title) };
+  return s.ok ? ok(`Approved. “${title}” is being written, usually 2 to 5 minutes.`, undo) : { ...savedNotStarted(s, "Saved.", "writer", WRITE_LATER), undo };
+}
+
+// ---------------------------------------------------------------- autoblog
+export type Autoblog = { on: boolean; days: number[]; count: number; source: "topics" | "keywords" | "news" | "citestream"; keywords: string[]; feed_url: string; language: string; tone: string };
+export type AutoblogState = { cfg: Autoblog; saved: any; last: string | null; tools: any; lastRow: any; unread: number };
+export const MAX_UNREAD = 7;                                                      // same number as agent/seo_agent/extras.py
+export function autoblogOf(v: any): Autoblog {
+  const c = v && typeof v === "object" ? v : {}, src = ["topics", "keywords", "news", "citestream"].includes(c.source) ? c.source : "topics";
+  return { on: !!c.on, days: (Array.isArray(c.days) ? c.days : [0, 2, 4]).map(Number).filter((d: number) => d >= 0 && d <= 6), count: Math.max(1, Math.min(3, Number(c.count) || 1)), source: src, keywords: Array.isArray(c.keywords) ? c.keywords.map(String) : [], feed_url: String(c.feed_url || ""), language: String(c.language || ""), tone: String(c.tone || "") };
+}
+export async function loadAutoblog(site: string): Promise<{ data?: AutoblogState; problem?: Result }> {
+  const own = await supabase.from("site_settings_owner").select("autoblog,autoblog_last,tools").eq("site_id", site).maybeSingle();
+  if (own.error) return { problem: bad(own.error, "site_settings_owner.autoblog", noColumn(own.error) ? LATEST_SQL : undefined) };
+  const [row, posts, ideas] = await Promise.all([supabase.from("task_status").select("id,state,reason_plain,fix_hint,detail,created_at").eq("site_id", site).eq("task", "autoblog").order("id", { ascending: false }).limit(1),
+    supabase.from("content_posts").select("id,publish_url").eq("site_id", site).in("status", ["draft", "needs_changes"]).limit(200), supabase.from("content_ideas").select("id,status,attempts").eq("site_id", site).in("status", ["approved", "drafting"]).limit(200)]);
+  const d: any = own.data || {}, unread = (posts.data || []).filter((p: any) => !p.publish_url).length + (ideas.data || []).filter((i: any) => i.status === "drafting" || (i.attempts || 0) < 2).length;
+  return { data: { cfg: autoblogOf(d.autoblog), saved: d.autoblog || {}, last: d.autoblog_last || null, tools: d.tools || {}, lastRow: row.data?.[0] || null, unread } };
+}
+export function autoblogProblem(c: Autoblog, tools: any): string {
+  if (!c.on) return "";
+  if (!c.days.length) return "Choose at least one day of the week.";
+  if (c.source === "keywords" && !c.keywords.length) return "Write at least one keyword, one on each line.";
+  if (c.source === "news") return !c.feed_url.trim() ? "Add the address of the news feed." : sourceProblem(c.feed_url);
+  if (c.source === "citestream" && !(tools?.citestream?.url && tools?.citestream?.brand)) return "Connect CiteStream first, or choose another place for the topics.";
+  return "";
+}
+export async function saveAutoblog(site: string, c: Autoblog, s: AutoblogState): Promise<Result> {
+  const p = autoblogProblem(c, s.tools); if (p) return { ok: false, kind: "bad", message: `Not saved. ${p}` };
+  const cs = s.tools?.citestream || {}, autoblog = { ...s.saved, ...c, feed_url: c.feed_url.trim(), language: /^(english|en)$/i.test(c.language) ? "" : c.language, citestream_url: cs.url || "", citestream_brand: cs.brand || "" };
+  const r = await supabase.from("site_settings_owner").upsert({ site_id: site, autoblog, updated_at: now() }, { onConflict: "site_id" });
+  return r.error ? bad(r.error, "site_settings_owner.autoblog") : ok(c.on ? "Saved. Autoblog is on. It prepares posts for you to read and never publishes by itself." : "Saved. Autoblog is off.");
 }
 
 export async function skipTopic(it: PlanItem): Promise<Result> {
@@ -125,10 +220,11 @@ export type Post = { id: number; site_id: string; title: string; status: string;
 export async function approveAndPublish(p: Post, doctorRead: boolean, day: string, plan: DayPlan): Promise<Result> {
   const r = await supabase.rpc("approve_and_publish_post", { p_id: p.id, p_doctor_read: doctorRead, p_publish_on: day });
   if (r.error) return bad(r.error, "approve_and_publish_post");
-  const undo = { label: "Take back", run: () => takeBack(p) }, on = plan.liveOn(day);
+  const undo = { label: "Take back", run: () => takeBack(p) }, update = isUpdate(p), on = update ? (day > plan.today ? day : plan.today) : plan.liveOn(day);
+  if (update && on !== plan.today) return ok(`Approved. The live page of “${p.title}” is updated by itself on ${longDay(on)}.`, undo);
   if (on !== plan.today) return ok(`Approved. “${p.title}” goes live by itself on ${longDay(on)}.`, undo);     // nothing to start today: the publisher looks every hour
   const s = await start("publish", p.site_id);
-  return s.ok ? ok(`Approved. “${p.title}” is going live, usually within 2 to 5 minutes.`, undo) : { ...savedNotStarted(s, "Saved, the post is approved.", "publisher", PUBLISH_LATER), undo };
+  return s.ok ? ok(update ? `Approved. The live page of “${p.title}” is being updated, usually within 2 to 5 minutes.` : `Approved. “${p.title}” is going live, usually within 2 to 5 minutes.`, undo) : { ...savedNotStarted(s, "Saved, the post is approved.", "publisher", PUBLISH_LATER), undo };
 }
 export async function takeBack(p: Post): Promise<Result> {
   const r = await supabase.from("content_posts").update({ status: "draft", approved_at: null }).eq("id", p.id).eq("status", "approved").select("id");
@@ -157,6 +253,13 @@ export function needsChangesText(p: any): string {
   const a = (Array.isArray(p?.issues) ? p.issues : []).map(String).filter((i: string) => /^needs changes/i.test(i));
   return a.length ? a[a.length - 1].replace(/^needs changes:?\s*/i, "").trim() : "";
 }
+
+// The text editor. The database puts the post back to "waiting for you to read" every time: new words always need a new approval. A live page stays as it is until then.
+export async function savePostEdit(p: { id: number; title: string; meta_title: string; meta_description: string; html: string }): Promise<Result> {
+  const r = await supabase.rpc("save_post_edit", { p_id: p.id, p_title: p.title.trim(), p_meta_title: p.meta_title.trim(), p_meta_description: p.meta_description.trim(), p_html: p.html });
+  return r.error ? bad(r.error, "save_post_edit") : ok("Saved. The post waits under My posts for your approval.");
+}
+export const canEdit = (p: Post) => ["draft", "needs_changes", "failed", "approved", "published"].includes(p.status);
 
 // ---------------------------------------------------------------- focus words
 export async function loadFocus(site: string): Promise<{ focus: string; problem?: Result }> {

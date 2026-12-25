@@ -1,7 +1,7 @@
 // SERVER ONLY (API routes). Same format as seo_agent/vault.py: "v1." + base64url(nonce12 || ciphertext || tag16), AAD = "<site>|<kind>".
 // Never import this from a "use client" file; never return what decrypt() gives to the browser.
 import { createCipheriv, createDecipheriv, randomBytes } from "crypto";
-export const KINDS = ["wp_user", "wp_app_password", "ftp_host", "ftp_user", "ftp_password"] as const;
+export const KINDS = ["wp_user", "wp_app_password", "ftp_host", "ftp_user", "ftp_password", "cms_key", "cms_secret", "citestream_key", "gmb_key"] as const;
 export type Kind = (typeof KINDS)[number];
 function key(): Buffer {
   const raw = (process.env.SEO_VAULT_KEY || "").trim();

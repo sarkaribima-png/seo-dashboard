@@ -1,0 +1,17 @@
+/* A4 sheet. --brand is the agency's own colour (inline). */
+.sheet{max-width:794px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:44px 48px;color:var(--ink);font-size:14.5px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:24px;padding-bottom:18px;border-bottom:3px solid var(--brand)}
+.from{display:flex;align-items:center;gap:14px;font-weight:650;font-size:17px;min-width:0}.from img{max-height:52px;max-width:190px;object-fit:contain}.contact{font-size:13px;color:var(--mut);text-align:right;white-space:pre-line;overflow-wrap:anywhere;margin:0}
+.sheet h1{font-size:29px;margin:28px 0 4px;letter-spacing:-.02em}.sub{margin:0;color:var(--mut)}.sum{font-size:17px;line-height:1.5;margin:18px 0 0;max-width:60ch}
+.sheet h2{font-size:18px;margin:34px 0 10px}.note{font-size:13px;color:var(--mut);margin:8px 0 0}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);margin:24px 0 0;border-block:1px solid var(--line)}.kpis>div{padding:16px 18px;border-left:1px solid var(--line)}.kpis>div:first-child{padding-left:0;border-left:0}
+.kpis p{margin:0}.kpis .k{font-size:14px;color:var(--mut)}.kpis .v{font-size:30px;font-weight:650;letter-spacing:-.02em;line-height:1.25}.kpis .d{font-size:13.5px;color:var(--mut)}.kpis .good{color:var(--ok)}.kpis .low{color:var(--bad)}
+.charts{display:grid;grid-template-columns:1fr 1fr;gap:28px}.chart{margin:0;min-width:0}.chart figcaption{font-size:14px;font-weight:600;margin-bottom:6px}.chart svg{width:100%;height:auto;display:block;overflow:visible}.chart text{font-size:10.5px;fill:var(--mut)}
+.day .hit{fill:transparent}.day .dot{opacity:0}.day:hover .dot{opacity:1}
+.sheet table{font-size:14px}.sheet th{white-space:nowrap;padding-left:0}.sheet td{padding-left:0;overflow-wrap:anywhere}.r{text-align:right!important;white-space:nowrap}
+.rows{list-style:none;margin:0;padding:0}.rows li{display:flex;gap:16px;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.rows li:first-child{border-top:0}.rows span:first-child{min-width:0;overflow-wrap:anywhere}.rows time{color:var(--mut);white-space:nowrap}.rows small{color:var(--mut);font-size:13px;display:block}
+.end{margin-top:36px;padding-top:12px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mut)}.end p{margin:0;max-width:none}
+@media (max-width:640px){.sheet{padding:22px 16px}.head{align-items:flex-start;flex-direction:column;gap:8px}.contact{text-align:left}.kpis{grid-template-columns:1fr}.kpis>div{border-left:0;padding:12px 0;border-top:1px solid var(--line)}.kpis>div:first-child{border-top:0}.charts{grid-template-columns:1fr}.hideSm{display:none}}
+@page{size:A4;margin:14mm}
+@media print{.sheet{max-width:none;border:0;border-radius:0;padding:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}.sheet a{color:var(--ink);text-decoration:none}.sheet h2{break-after:avoid}.sheet tr,.rows li,.kpis,.charts{break-inside:avoid}
+  .kpis{grid-template-columns:repeat(3,1fr)}.kpis>div{border-top:0;border-left:1px solid var(--line);padding:14px 16px}.kpis>div:first-child{border-left:0;padding-left:0}.charts{grid-template-columns:1fr 1fr}.head{flex-direction:row}.contact{text-align:right}.hideSm{display:revert}}

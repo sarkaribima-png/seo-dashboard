@@ -1,10 +1,10 @@
 // One place that turns a database error into a sentence an owner can read. Never shows table names, codes or SQL.
 // Use it for every message that comes from supabase-js: setMsg(plainDb(error)).
-export const LATEST_SQL = "Run the latest database update first (schema_v39.sql).";
-// Things that only exist after schema_v39.sql. If one of them is missing, say exactly which update is needed.
+export const LATEST_SQL = "Run the latest database update first (schema_v40.sql).";
+// Things that only exist after schema_v39.sql / schema_v40.sql. If one of them is missing, say exactly which update is needed.
 export function needsLatestSql(e: any): boolean {
   const m = String((e && (e.message || e.details)) || e || "");
-  return /approve_and_publish_post|rewrite_post|doctor_confirmed|publish_on|prepare_count|\bfocus\b/i.test(m) && /schema cache|does not exist|could not find|42703|42883|PGRST20\d/i.test(m + " " + (e?.code || ""));
+  return /approve_and_publish_post|save_post_edit|autoblog|report_brand|mcp_tokens|edited_at|remote_id|rewrite_post|doctor_confirmed|publish_on|prepare_count|\bfocus\b/i.test(m) && /schema cache|does not exist|could not find|42703|42883|PGRST20\d/i.test(m + " " + (e?.code || ""));
 }
 // The raw message, for the "Details for your web helper" box only. Anything that looks like a key, a login token or an e-mail address is blanked out.
 export function rawDb(e: any): string {
